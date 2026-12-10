@@ -101,6 +101,14 @@ test("doctor, explain, verify-bundle, help", async () => {
   assert.match((await run("help")).out, /srp scan/);
 });
 
+test("--version prints the same version as the version subcommand", async () => {
+  const version = await run("--version");
+  assert.equal(version.code, 0);
+  assert.equal(version.err, "");
+  assert.equal(version.out, (await run("version")).out);
+  assert.match(version.out, /^\d+\.\d+\.\d+\n$/);
+});
+
 test("scan: srp.config.json is picked up and reported, bad config exits 2", async () => {
   mkdirSync(join(dir, "configured"), { recursive: true });
   writeFileSync(join(dir, "configured", "EtherStore.sol"), ETHER_STORE);

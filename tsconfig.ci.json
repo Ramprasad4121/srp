@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    "noEmitOnError": true
+  },
+  "files": ["apps/ci/src/cli.ts"],
+  "include": []
+}
