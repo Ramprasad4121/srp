@@ -13,7 +13,9 @@
     "scan": "node apps/cli/src/cli.ts scan",
     "mcp": "node apps/cli/src/cli.ts mcp",
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
-    "test:pack": "node scripts/pack-test.mjs"
+    "test:pack": "node scripts/pack-test.mjs",
+    "pack:ci": "node scripts/pack-ci.mjs",
+    "test:pack:ci": "node scripts/test-ci-pack.mjs"
   },
   "engines": {
     "node": ">=22.18"

@@ -43,6 +43,24 @@ jobs:
           test "${{ steps.srp.outcome }}" = failure
           grep -q '"version": "2.1.0"' srp.sarif
 
+  ci-package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run pack:ci
+      - run: npm run test:pack:ci
+      - uses: actions/upload-artifact@v4
+        with:
+          name: srp-ci
+          path: dist/ci-release/*.tgz
+          if-no-files-found: error
+
   docker:
     runs-on: ubuntu-latest
     steps:

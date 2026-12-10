@@ -33,6 +33,7 @@ Usage:
   srp explain <detector>     What a detector looks for
   srp verify-bundle <file>   Check an evidence bundle's schema and digest
   srp mcp                    Run the MCP server on stdio for AI agents
+  srp --version             Print the installed version
 
 Exit codes: 0 clean, 1 findings at or above --fail-on, 2 usage or input error.`;
 
@@ -44,7 +45,7 @@ function parse(argv: string[]) {
     if (arg.startsWith("--")) {
       const key = arg.slice(2);
       const next = argv[index + 1];
-      if (["include-tests", "json", "help"].includes(key)) flags[key] = true;
+      if (["include-tests", "json", "help", "version"].includes(key)) flags[key] = true;
       else if (next === undefined || next.startsWith("--")) throw new UsageError(`--${key} needs a value`);
       else { flags[key] = next; index += 1; }
     } else if (arg === "-h") flags.help = true;
@@ -77,8 +78,8 @@ export async function main(argv: string[], io = { out: (value: string) => proces
   try {
     const { positional, flags } = parse(argv);
     const [command = "help", ...rest] = positional;
+    if (flags.version || command === "version") { io.out(`${SRP_VERSION}\n`); return 0; }
     if (flags.help || command === "help") { io.out(`${HELP}\n`); return 0; }
-    if (command === "version" || command === "--version") { io.out(`${SRP_VERSION}\n`); return 0; }
     if (command === "doctor" || command === "capabilities") {
       const caps = capabilities();
       if (flags.json) { io.out(`${JSON.stringify(caps, null, 2)}\n`); return 0; }

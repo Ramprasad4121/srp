@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AuditReport, Evidence, Finding, ResidualUnknown, Coverage } from "./types.ts";
 import { DETECTORS } from "./catalog.ts";
-import { SRP_VERSION } from "./capabilities.ts";
+import { SRP_VERSION } from "./metadata.ts";
 
 export interface EvidenceBundle {
   schemaVersion: "srp.evidence-bundle/v1";
@@ -60,9 +60,10 @@ export function verifyEvidenceBundle(input: unknown): EvidenceBundle {
 }
 
 const SARIF_LEVEL: Record<string, "error" | "warning" | "note"> = { critical: "error", high: "error", medium: "warning", low: "note", informational: "note" };
+const SARIF_SECURITY_SEVERITY: Record<string, string> = { critical: "9.5", high: "8.0", medium: "5.5", low: "3.0", informational: "0.0" };
 
 /** SARIF 2.1.0 for GitHub code scanning. Level follows proposedSeverity so unproven criticals are not hidden. */
-export function toSarif(report: AuditReport): object {
+export function toSarif(report: Pick<AuditReport, "findings">): object {
   const used = new Set(report.findings.map((finding) => finding.detector));
   return {
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
@@ -76,13 +77,14 @@ export function toSarif(report: AuditReport): object {
           rules: DETECTORS.filter((detector) => used.has(detector.id)).map((detector) => ({
             id: detector.id,
             shortDescription: { text: detector.summary },
-            properties: { analyzer: detector.analyzer, "security-severity": { critical: "9.5", high: "8.0", medium: "5.5", low: "3.0" }[detector.severity] ?? "5.0" }
+            properties: { analyzer: detector.analyzer, "security-severity": SARIF_SECURITY_SEVERITY[detector.severity] ?? "5.0" }
           }))
         }
       },
       results: report.findings.map((finding) => ({
         ruleId: finding.detector,
         level: SARIF_LEVEL[finding.proposedSeverity ?? finding.severity] ?? "warning",
+        properties: { "security-severity": SARIF_SECURITY_SEVERITY[finding.proposedSeverity ?? finding.severity] },
         message: { text: `${finding.title}. ${finding.remediation} (status: ${finding.status}, confidence ${finding.confidence})` },
         locations: finding.evidence.slice(0, 1).map((evidence) => ({
           physicalLocation: { artifactLocation: { uri: evidence.file }, region: { startLine: evidence.startLine, endLine: evidence.endLine } }

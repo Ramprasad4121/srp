@@ -28,6 +28,8 @@ Security Reasoning Protocol (SRP) is an agent-native Web3 security scanner for E
 
 ## Quick Start
 
+To validate a SARIF report and enforce a severity threshold in CI, see the [SRP CI installation and usage guide](docs/srp-ci.md).
+
 Scan a project (Node >= 22.18, no install, no dependencies):
 
 ```bash

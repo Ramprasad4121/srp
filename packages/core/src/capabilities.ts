@@ -1,6 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { CHAINS } from "./audit.ts";
 import { DETECTORS } from "./catalog.ts";
+import { SRP_VERSION } from "./metadata.ts";
+
+export { SRP_VERSION } from "./metadata.ts";
 
 export interface Capabilities {
   schemaVersion: "srp.capabilities/v1";
@@ -13,8 +16,6 @@ export interface Capabilities {
   tools: Array<{ id: string; available: boolean; version?: string; purpose: string }>;
   notBuilt: string[];
 }
-
-export const SRP_VERSION = "0.2.0";
 
 function probe(command: string, args: string[]): { available: boolean; version?: string } {
   try {
