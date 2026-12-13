@@ -1,8 +1,9 @@
+import { openDraft } from "./draft.js";
 import { sampleAudits } from "./examples.js";
-import { validateAudit, validateReceipt, auditMarkdown } from "./records.js";
+import { validateAudit, validateReceipt, auditMarkdown, reviewRecord, compareRecord, independentReview } from "./records.js";
 import { openWorkspace, allAudits, saveAudit, readSources, prepareRevision } from "./reviews.js";
 import { review, sourceForm, citationForm, comparison } from "./editor.js";
-import { $, escape, actions, refs, toolbar, heading, listing, filterForm, receiptView, verification, resources } from "./ui.js";
+import { $, escape, actions, refs, hosted, recordResult, toolbar, heading, listing, filterForm, receiptView, verification, resources } from "./ui.js";
 import { icon } from "./icons.js";
 
 const dialog = $("dialog");
@@ -12,6 +13,7 @@ let examples = true, grid = false, fileIndex = 0;
 let filters = {};
 let lastRoute = location.hash;
 let toastTimeout;
+let verificationWorker, latestRun, receiptOrigin, returnTo;
 let saving = false;
 
 function notify(message) {
@@ -76,6 +78,8 @@ function allowLeave() {
 function route() {
   dialog.close();
   const [, section, id] = location.hash.split("/");
+  if (section === "verification" && current) returnTo = current;
+  if (section !== "verification") returnTo = undefined;
   current = section === "audit" && [...audits, ...samples].find(item => item.id === id);
   const page = ["resources", "verification"].includes(section) ? section : "audits";
   if (current) examples = samples.includes(current);
@@ -93,9 +97,9 @@ function route() {
     $("#query").oninput = event => { filters.query = event.target.value; list(); };
     list();
   } else {
-    $("#main").innerHTML = page === "verification" ? verification(inspected) : resources();
+    $("#main").innerHTML = page === "verification" ? verification(inspected, verificationWorker, receiptOrigin, returnTo) : resources();
   }
-  document.title = ($("#main h1")?.textContent || "Audits") + " · SRP";
+  document.title = ($("#main h1")?.textContent || "Audits") + " · SRP · R12 Labs";
   lastRoute = location.hash;
   window.scrollTo(0, 0);
 }
@@ -171,6 +175,7 @@ function startAudit(previous) {
       if (!sources) throw new Error("Choose contract files or a folder first.");
       const audit = { ...Object.fromEntries(data), schemaVersion: "srp.review/v1",
         updatedAt: new Date().toISOString(), files: sources, receipt: null };
+      if (previous?.reviewer) audit.reviewer = previous.reviewer;
       await create(audit, examples ? undefined : previous?.id);
     });
   const display = $("#selection");
@@ -223,6 +228,7 @@ function openJson(kind) {
       showReceipt();
     } else {
       inspected = receipt;
+      receiptOrigin = "Imported receipt";
       route();
     }
   });
@@ -231,22 +237,29 @@ function openJson(kind) {
 function showReceipt() {
   const receipt = current.receipt;
   modal("Verification", `${receipt ? receiptView(receipt)
-    : '<p>Attach a receipt from your local run or CI. A receipt records specific checks independently of file review progress.</p><a class="text" href="#/verification">How to run the harness</a>'}
-    <div class="actions">${actions([["load", receipt ? "Replace receipt" : "Attach receipt","upload","primary"],
+    : '<p>Run the reference checks in this browser or attach a saved receipt. These checks are separate from your file review.</p>'}
+    <a class="text" href="#/verification">Open verification</a>
+    <div class="actions">
+    ${latestRun && receipt?.generatedAt !== latestRun.generatedAt ?
+      actions([["latest",receipt ? "Replace with latest run" : "Attach latest run","check"]]) : ""}
+    ${actions([["load", receipt ? "Replace receipt" : "Attach receipt","upload","primary"],
       ...(receipt ? [["detach", "Remove receipt"]] : [])])}</div>`);
+}
+
+function downloadText(data, filename, type = "application/json") {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([data], { type }));
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
 function download(extension) {
   const audit = validateAudit(current);
   const markdown = extension === "md";
   const data = markdown ? auditMarkdown(audit) : JSON.stringify(audit, null, 2);
-  const blob = new Blob([data], { type: markdown ? "text/markdown" : "application/json" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = (audit.name.replace(/[^\p{L}0-9_-]+/gu, "-") || "review") +
-    "-" + (audit.revision || "local") + "." + extension;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  const name = (audit.name.replace(/[^\p{L}0-9_-]+/gu, "-") || "review") + "-" + (audit.revision || "local");
+  downloadText(data, name + "." + extension, markdown ? "text/markdown" : "application/json");
   dialog.close();
 }
 
@@ -265,7 +278,119 @@ function cite() {
   };
 }
 
+function handoff() {
+  modal("Review handoff", `
+    <p>Share Full JSON to include source and notes. For a fresh copy without prior decisions or notes, start an independent review before exporting.</p>
+    <div class="handoff-actions">${actions([
+      ["independent","Start independent review","plus","primary"],
+      ["draft","Draft handoff","file"],
+      ["json","Full JSON with source","download"]
+    ])}</div>
+    <p>The return record contains paths, content digests, network, revision, reviewer and file decisions. It excludes source and notes.</p>
+    <div class="handoff-actions">${actions([
+      ["record","Download review record","download"],
+      ["compare-record","Check returned record","upload"]
+    ])}</div>`);
+}
+
+function startIndependent() {
+  modal("Independent review", `
+    <p>Start with the same files and empty notes, review marks and evidence. The original stays available.</p>
+    <label>Reviewer name<input name="reviewer" maxlength="100" required placeholder="Name or handle"></label>
+    <small>This self-reported name appears in exported records.</small>`, "Start review", data =>
+    create(independentReview(current, data.get("reviewer"))));
+}
+
+function checkReturned() {
+  const original = current;
+  modal("Check returned record", `
+    <p>Compare the returned file list and SHA-256 digests with ${escape(current.name)}. This leaves your decisions intact.</p>
+    <label>Review record<input type="file" id="returned" accept=".json,application/json" required></label>`,
+    "Compare", async () => {
+      const input = $("#returned");
+      const file = input.files[0];
+      if (file.size > 8 * 1024 * 1024) throw new Error("Record exceeds 8 MiB.");
+      const result = compareRecord(original, JSON.parse(await file.text()));
+      if (dialog.open && input.isConnected) modal("Review comparison", recordResult(result));
+    });
+}
+
+function runChecks() {
+  if (verificationWorker) return;
+  const worker = new Worker(new URL("./checks.js", import.meta.url), { type: "module" });
+  verificationWorker = worker;
+  route();
+  const finish = (error, result) => {
+    if (worker !== verificationWorker) return;
+    worker.terminate();
+    verificationWorker = null;
+    try {
+      if (error) throw new Error(error);
+      latestRun = inspected = validateReceipt(result);
+      receiptOrigin = "Browser run";
+      notify("Reference checks finished. Receipt available in Verification.");
+    } catch (problem) {
+      notify(errorMessage(problem));
+    }
+    if (location.hash === "#/verification") $("#main").innerHTML = verification(inspected, false, receiptOrigin, returnTo);
+  };
+  worker.onerror = () => finish("Verification could not finish. Reload and try again.");
+  worker.onmessage = event => finish(event.data.error, event.data.result);
+  worker.postMessage({ action: "verify" });
+}
+
+function checkSarif() {
+  modal("Check SARIF", `
+    <label>SARIF 2.1.0 file<input type="file" accept=".sarif,.json" id="sarif-file" required></label>
+    <label>Block at or above<select name="threshold">
+      <option value="1">Low</option><option value="2">Medium</option>
+      <option value="3" selected>High</option><option value="4">Critical</option>
+      <option value="5">Count only</option>
+    </select></label>`, "Count results", async data => {
+    const input = $("#sarif-file");
+    const file = input.files[0];
+    if (file.size > 10 * 1024 * 1024) throw new Error("SARIF file exceeds 10 MiB.");
+    const report = JSON.parse(await file.text());
+    if (!dialog.open || !input.isConnected) return;
+    const threshold = Number(data.get("threshold"));
+    const worker = new Worker(new URL("./checks.js", import.meta.url), { type: "module" });
+    try {
+      const result = await new Promise((resolve, reject) => {
+        worker.onmessage = ({ data }) => data.error ? reject(new Error(data.error)) : resolve(data.result);
+        worker.onerror = () => reject(new Error("Could not read this report."));
+        worker.postMessage({ action: "sarif", value: { report, threshold } });
+      });
+      if (dialog.open && input.isConnected) modal("SARIF counts", `<p>${result.active} active · ${result.suppressed} suppressed</p>
+        <h3>${threshold === 5 ? "Count only" : result.blocking + " blocking"}</h3>`);
+    } finally {
+      worker.terminate();
+    }
+  });
+}
+
 const commands = {
+  handoff,
+  independent: startIndependent,
+  draft: () => openDraft(current, dialog),
+  "compare-record": checkReturned,
+  record: () => {
+    downloadText(JSON.stringify(reviewRecord(current), null, 2), "srp-review-record.json");
+    dialog.close();
+  },
+  verify: runChecks,
+  stop: () => {
+    verificationWorker?.terminate();
+    verificationWorker = null;
+    route();
+  },
+  sarif: checkSarif,
+  receipt: () => downloadText(JSON.stringify(inspected, null, 2), "verification.json"),
+  latest: async () => {
+    if (!latestRun) return;
+    if (current.receipt && !confirm("Replace this receipt with the latest browser run?")) return;
+    await update({ receipt: latestRun });
+    showReceipt();
+  },
   close: () => dialog.close(),
   new: () => startAudit(),
   update: () => startAudit(current),
@@ -273,7 +398,7 @@ const commands = {
   inspect: () => openJson("inspect"),
   switch: () => modal("Workspace", `<p>My workspace stores audits on this device. Example projects reset on reload.</p>
     <div class="actions">${actions([["personal","My workspace","folder"],["samples","Example workspace","layers"]])}</div>
-    <a class="resource" href="console.html">SRP Console ${icon("arrow")}</a>`),
+    ${hosted ? "" : `<a class="resource" href="console.html">SRP Console ${icon("arrow")}</a>`}`),
   personal: () => { setSpace(false); go("#/audits"); },
   samples: () => { setSpace(true); go("#/audits"); },
   files: () => $("#files").click(),
@@ -320,13 +445,13 @@ const commands = {
   example: async () => {
     const result = await fetch("workspace/example.json");
     if (!result.ok) throw new Error("Could not load the example receipt.");
-    inspected = validateReceipt(await result.json());
-    if (location.hash === "#/verification") route();
+    const receipt = validateReceipt(await result.json());
+    if (location.hash !== "#/verification" || verificationWorker || dialog.open) return;
+    inspected = receipt;
+    receiptOrigin = "Example receipt";
+    route();
   },
-  copy: async () => {
-    await navigator.clipboard.writeText($(".command code").textContent);
-    notify("Command copied");
-  }
+
 };
 
 document.addEventListener("click", async event => {
@@ -338,7 +463,7 @@ document.addEventListener("click", async event => {
   const button = event.target.closest("button[data-action], button[data-file]");
   if (!button || saving) return;
   const { action, file } = button.dataset;
-  if (dirty() && ["switch", "update", "manage", "export", "attach", "next"].includes(action)) {
+  if (dirty() && ["switch", "update", "manage", "export", "attach", "next", "handoff"].includes(action)) {
     notify("Save your note before continuing.");
     return;
   }

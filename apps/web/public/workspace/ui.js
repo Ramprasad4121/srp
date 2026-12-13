@@ -4,7 +4,8 @@ import { auditStatus, networks } from "./records.js";
 export const $ = selector => document.querySelector(selector);
 export const escape = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;")
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-export const repository = "https://github.com/Ramprasad4121/srp";
+export const hosted = !!document.querySelector('meta[name="srp-site"]');
+const r12 = hosted ? "/srp" : "https://r12labs.xyz/srp";
 export const refs = [
   ["Solodit", "https://solodit.xyz/"],
   ["Pashov · ai-web3-security", "https://github.com/pashov/ai-web3-security"]
@@ -21,16 +22,16 @@ export function options(items, selected) {
 }
 
 export function toolbar(examples) {
-  return `<a class="github" href="${repository}" target="_blank" rel="noopener noreferrer" aria-label="SRP on GitHub">${icon("github", 21)}<span>GitHub</span>${icon("external", 15)}</a>
+  return `<a class="labs" href="${r12}">R12 Labs ${icon("external", 14)}</a>
     <button data-action="switch" class="btn space">${icon("layers", 17)}${examples ? "Example workspace" : "My workspace"}${icon("down", 15)}</button>`;
 }
 
 export function heading() {
   return `<section class="hero">
     <div class="wrap">
-      <div class="eyebrow">Security Reasoning Protocol</div>
+      <div class="eyebrow">R12 Labs · Security Reasoning Protocol</div>
       <h1>Audit workspace</h1>
-      <p>Review contract code, compare revisions, and inspect proofs.</p>
+      <p>Review contract code, compare revisions, and share decisions.</p>
       <div class="actions">${actions([["new", "New audit", "plus", "primary"], ["import", "Import audit", "upload"]])}</div>
     </div>
   </section>
@@ -63,7 +64,7 @@ export function project(audit) {
   const color = audit.id.startsWith("sample-") ? Number(audit.id.at(-1))
     : Array.from(audit.name).reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) % 4, 0);
   return `<span class="project">${mark(color)}<span class="label"><strong>${escape(audit.name)}</strong>
-    <small>${icon("commit", 14)}${audit.revision.slice(0, 8) || "Local snapshot"}</small></span></span>`;
+    <small>${icon("commit", 14)}${audit.revision.slice(0, 8) || "Local snapshot"}${audit.reviewer ? " · " + escape(audit.reviewer) : ""}</small></span></span>`;
 }
 
 function updated(at) {
@@ -79,7 +80,7 @@ function updated(at) {
 export function listing(audits, filters, grid) {
   const query = (filters.query ?? "").trim().toLowerCase();
   const matches = audits.filter(audit =>
-    [audit.name, audit.revision, audit.network].some(v => v.toLowerCase().includes(query)) &&
+    [audit.name, audit.revision, audit.network, audit.reviewer ?? ""].some(v => v.toLowerCase().includes(query)) &&
     (!filters.status || auditStatus(audit) === filters.status) &&
     (!filters.network || audit.network === filters.network)
   );
@@ -119,7 +120,7 @@ export function filterForm(filters) {
 
 export function receiptView(receipt) {
   return `<article class="receipt"><div class="spread"><h2>Verification receipt</h2><span class="badge ${receipt.status}">${receipt.status}</span></div>
-    <p>${escape(new Date(receipt.generatedAt).toLocaleString())} · Harness revision ${receipt.revision ?? "unavailable"}</p>
+    <p>${escape(new Date(receipt.generatedAt).toLocaleString())} · ${receipt.revision ? "Harness revision " + receipt.revision : "See input digests below"}</p>
     <p>This unsigned receipt describes the inputs below. It makes no claim about other contracts or revisions.</p>
     ${receipt.checks.map(check => `<details open><summary>${escape(check.title)} <span class="badge ${check.status}">${check.status}</span></summary>
       <p>${escape(check.scope)}</p>
@@ -132,21 +133,37 @@ export function receiptView(receipt) {
   </article>`;
 }
 
-export function verification(receipt) {
-  const command = "npm run verify -- --out verification.json";
+export function verification(receipt, running, origin, returnTo) {
   return `<section class="wrap sub">
-    <div class="eyebrow">SRP harness</div><h1>Formal verification</h1>
-    <p>Inspect a local verification receipt or reproduce the checks in your checkout.</p>
-    <div class="actions">${actions([["inspect", "Open receipt", "upload","primary"], ["example", "View example", "file"]])}</div>
-    ${receipt ? receiptView(receipt) : ""}
-    <section class="panel"><h2>Run the harness</h2>
-      <p>Use Node 22.18+ and Z3 with the <a href="${repository}/pull/26" target="_blank" rel="noreferrer">verification harness</a> installed. Run this command at the repository root.</p>
-      <div class="command"><code>${command}</code><button data-action="copy" aria-label="Copy command">${icon("copy")}</button></div>
-      <h3>Fee split accounting</h3><p>Z3 proves conservation, floor rounding and integer bounds in a reference model across all uint256 amounts and rates from 0 to 10,000 basis points.</p>
-      <h3>SARIF gate counts</h3><p>The finite checker compares the gate against an independent policy for 3,150,001 cases, including a report with multiple runs.</p>
-      <p>To save a receipt with a review, open an audit and choose Verification.</p>
+    ${returnTo ? `<a class="back" href="#/audit/${returnTo.id}">${icon("back", 16)} Back to ${escape(returnTo.name)}</a>` : '<div class="eyebrow">R12 Labs · SRP</div>'}<h1>Verification</h1>
+    <p>Run two reference checks in your browser. Results cover the models below. They do not certify your uploaded contracts.</p>
+    <div class="actions">${running ? actions([["stop", "Stop checks"]]) :
+      actions([["verify", "Run checks", "check", "primary"], ["inspect", "Open receipt", "upload"], ["example", "View example", "file"]])}</div>
+    ${running ? '<p class="running" role="status">Checking fee rounding and SARIF counts…</p>' : ""}
+    ${receipt && !running ? `<p role="status">${origin}</p>` + receiptView(receipt) +
+      (origin === "Example receipt" ? "" : '<div class="actions">' + actions([["receipt", "Download receipt", "download"]]) + '</div>') : ""}
+    <section class="panel"><h2>What gets checked</h2>
+      <h3>Fee rounding</h3><p>For each of 10,000 possible remainders and every rate from 0 to 10,000 basis points, check that both shares stay in bounds and add up to the remainder. The full amount and token transfers are outside this model.</p>
+      <h3>SARIF policy</h3><p>Compare active, suppressed and blocking counts against a reference policy for 3,150,001 report cases.</p>
+      <p>To keep a browser run with an audit, return to that audit and choose Verification → Attach latest run.</p>
+    </section>
+    <section class="panel"><h2>Check an existing report</h2>
+      <p>Choose a SARIF 2.1.0 report and a threshold to count active, suppressed and blocking results locally.</p>
+      ${actions([["sarif", "Open SARIF", "file"]])}
     </section>
   </section>`;
+}
+
+export function recordResult(result) {
+  const title = !result.matches ? "Snapshot mismatch" : result.complete ? "All files marked reviewed" : "Review in progress";
+  const lists = [["Changed",result.changed],["Missing",result.missing],["Additional",result.extra],["Unread",result.unread]];
+  return `<h3>${title}</h3>
+    <p>Reviewer (self-reported) · ${escape(result.reviewer)}</p>
+    ${result.matches ? "<p>Revision label, network, file paths and SHA-256 digests match. Review marks are unsigned.</p>" : ""}
+    ${result.sameRevision ? "" : "<p>The revision labels differ.</p>"}
+    ${result.sameNetwork ? "" : "<p>The networks differ.</p>"}
+    ${lists.filter(([, items]) => items.length).map(([label, items]) => `<details open><summary>${label} (${items.length})</summary>
+      <ul>${items.map(item => `<li>${escape(item)}</li>`).join("")}</ul></details>`).join("")}`;
 }
 
 export function resources() {
@@ -158,7 +175,9 @@ export function resources() {
         <li>Start a new audit. Select source files or a complete folder and enter the Git revision if known. Reviews stay in this browser.</li>
         <li>Record decisions and references beside each file. Mark reviewed files to track manual coverage. Completion counts human reviews only.</li>
         <li>Use New revision with the full updated folder. SRP keeps the old snapshot and reopens changed files. Use the same folder root each time.</li>
-        <li>Export Markdown to share notes, or JSON to continue elsewhere with the source included. Back up reviews before clearing browser storage.</li>
+        <li>Use Handoff to start an independent review. A fresh copy keeps the source and clears previous decisions, notes and receipts.</li>
+        <li>Return a review record for comparison without sharing code or notes. Full JSON includes source and notes. Use it for backups and handoffs to another device.</li>
+        <li>Draft handoff lets you edit a summary request, choose a provider and model, and supply your own key for one request. The provider receives the visible text, which can include excerpts from notes.</li>
       </ol>
       <div class="actions"><a href="#/audits" class="btn">Audits ${icon("arrow")}</a><a class="btn" href="#/verification">Verification ${icon("arrow")}</a></div>
     </section>
@@ -166,8 +185,8 @@ export function resources() {
       ${refs.map(([title,url]) => `<a class="resource" href="${url}" target="_blank" rel="noreferrer">${title}${icon("external")}</a>`).join("")}
     </section>
     <section class="panel"><h2>Project</h2>
-      <a class="resource" href="console.html">SRP Console ${icon("arrow")}</a>
-      <a class="resource" href="${repository}" target="_blank" rel="noreferrer">Repository and documentation ${icon("external")}</a>
+      ${hosted ? "" : `<a class="resource" href="console.html">SRP Console ${icon("arrow")}</a>`}
+      <a class="resource" href="${r12}">SRP at R12 Labs ${icon("arrow")}</a>
     </section>
   </section>`;
 }

@@ -4,13 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Audit workspace · SRP</title>
+  <title>Audit workspace · SRP · R12 Labs</title>
   <link rel="icon" href="workspace/brand.svg">
   <link rel="preload" href="workspace/geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="workspace/style.css">
+  <link rel="stylesheet" href="workspace/draft.css">
   <script>
     // Keep dashboard bookmarks from earlier releases working.
-    if (/^#\/(overview|scan|findings?|battlechain|tools|reports|monitoring|settings)([?\/]|$)/.test(location.hash)) {
+    if (!document.querySelector('meta[name="srp-site"]') && /^#\/(overview|scan|findings?|battlechain|tools|reports|monitoring|settings)([?\/]|$)/.test(location.hash)) {
       location.replace("console.html" + location.search + location.hash);
     }
   </script>
@@ -31,6 +32,10 @@
   <main id="main" tabindex="-1"><noscript>Enable JavaScript to review files in this browser.</noscript></main>
   <dialog aria-labelledby="dialog-title"></dialog>
   <div role="status" id="toast"></div>
-  <script type="module" src="workspace/main.js"></script>
+  <script type="module">
+    import("./workspace/main.js").catch(() => {
+      document.querySelector("#main").textContent = "SRP could not start. Check that WebAssembly is enabled and reload this page.";
+    });
+  </script>
 </body>
 </html>

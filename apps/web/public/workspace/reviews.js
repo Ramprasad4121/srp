@@ -1,3 +1,4 @@
+import { run } from "./engine.js";
 import { validateAudit } from "./records.js";
 
 export const extensions = ".sol,.rs,.vy,.move,.cairo,.yul";
@@ -22,20 +23,7 @@ export async function readSources(selection) {
 
 // A revision is a new record. The previous snapshot keeps its notes and evidence.
 export function prepareRevision(previous, sources) {
-  const byPath = new Map(previous.files.map(file => [file.path, file]));
-  const counts = { added: 0, changed: 0, unchanged: 0 };
-  const files = sources.map(({ path, source }) => {
-    const old = byPath.get(path);
-    byPath.delete(path);
-    if (old?.source === source) {
-      counts.unchanged++;
-      return { ...old };
-    }
-    if (old) counts.changed++;
-    else counts.added++;
-    return { path, source, reviewed: false, note: old?.note ?? "" };
-  });
-  return { files, ...counts, removed: byPath.size };
+  return run("revision", { previous, sources });
 }
 
 // Serialize same-record edits across tabs. The version belongs to this browser,

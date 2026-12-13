@@ -1,0 +1,19 @@
+dialog:has(.handoff-draft) { width: min(570px, 94%); }
+.handoff-draft { padding: 26px; }
+.handoff-draft, #draft-inputs:not([hidden]), #draft-output:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.handoff-draft .two { grid-template-columns: 2fr 3fr; gap: 12px; }
+.handoff-draft label { min-width: 0; }
+.handoff-draft select, .handoff-draft input { height: 44px; }
+.handoff-draft textarea { line-height: 1.5; }
+.handoff-draft small { overflow-wrap: anywhere; }
+.handoff-draft small strong { color: var(--fg); font-weight: 500; }
+#draft-status:empty { display: none; }
+@media (max-width: 490px) {
+  .handoff-draft { padding: 19px; }
+  .handoff-draft .two { grid-template-columns: minmax(0, 1fr); }
+  .handoff-draft .btn { padding-inline: 12px; }
+}

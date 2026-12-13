@@ -2,15 +2,21 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Security Reasoning Protocol (SRP) helps smart contract developers and auditors review code across revisions. The browser workspace tracks file coverage, reviewer notes and verification evidence. Its agent-native EVM and Solana tools support JSON, SARIF and MCP.
+Security Reasoning Protocol (SRP) is the R12 Labs browser workspace for smart contract developers and independent reviewers. Rust compiled to WebAssembly handles review records, revision comparisons, reference checks and reports. The website runs without a local installation.
 
 ## Start a review
 
-With Node 22.18 or newer, run `npm run dev` and open [the audit workspace](http://localhost:8080/). Choose **New audit** and select a source folder. On the next revision, compare changed files and keep the previous review decisions for identical files.
+Open [SRP on R12 Labs](https://r12labs.xyz/srp) and choose **Open workspace → New audit**. Select a source folder, enter the commit if known and save decisions beside each file. Use **New revision** after each change. SRP reopens changed files and keeps the original snapshot.
 
-Reviews stay in your browser. Share a Markdown handoff or export the complete review with source as JSON. See the [workspace guide](docs/workspace.md) for limits, receipts and backups.
+- **Verification** runs two finite reference models or counts an existing SARIF report locally. The results describe the models and inputs listed in the receipt.
+- **Handoff** creates an independent copy and compares returned review records against the exact files. You can draft a handoff with your own model and key after previewing the text.
+- **Export** saves Markdown with notes or a full JSON backup including source. Reviews stay in this browser until you choose to share them.
 
-## What works today
+See the [workspace guide](docs/workspace.md) for the complete workflow, privacy details, and the distinction between browser checks and the [CI proof](docs/verification.md).
+
+## Additional repository tools
+
+The existing agent-native EVM and Solana tools support JSON, SARIF and MCP. They run separately from the R12 Labs website.
 
 - Solidity structural analysis: per-function index (visibility, modifiers, parameters, state writes) driving reentrancy (checks-effects-interactions), missing access control, unprotected UUPS upgrade, arbitrary delegatecall, and arbitrary external call detectors.
 - Anchor (Solana) analysis: account constraint checks for missing signer, missing `has_one`, unchecked owner, account data matching, type cosplay, arbitrary CPI, sysvar spoofing, duplicate mutable accounts, `init_if_needed`, manual close, and non-canonical bumps.
@@ -26,7 +32,7 @@ Reviews stay in your browser. Share a Markdown handoff or export the complete re
 
 ## Not built yet (planned)
 
-- No LLM reasoning inside SRP. Every step is deterministic and offline; agents call SRP as a tool. Optional model-backed triage (bring your own key) is on the roadmap.
+- Automatic model triage remains outside the analysis pipeline. The website offers optional drafting from reviewer notes.
 - No exploit execution inside SRP. Run the generated harness with `forge test` and attach the result.
 - Cross-file analysis resolves `is Parent` chains and modifiers by name across files; cross-contract call graphs, remappings and solc AST are not built.
 - The agent registry and orchestration engine exist as a library but the audit pipeline does not run through them yet.
