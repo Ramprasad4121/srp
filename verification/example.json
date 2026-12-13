@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "srp.verification/v1",
+  "generatedAt": "2026-12-13T04:01:30.435Z",
+  "revision": null,
+  "status": "passed",
+  "checks": [
+    {
+      "id": "fee-split",
+      "title": "Fee split accounting",
+      "method": "smt",
+      "scope": "Prove conservation, floor rounding and uint256 bounds for the reference fee split.",
+      "assumptions": [
+        "The amount is an unsigned 256-bit integer and the rate is 0 to 10,000 basis points.",
+        "Division rounds down. The model covers arithmetic only, excluding token transfers and deployed code."
+      ],
+      "cases": null,
+      "digest": "6b3a8ba6de7c1392b1fb1bde29735c048009ac00d191f97b17ba2cfba7f8e628",
+      "engine": "Z3 version 4.13.4 - 64 bit",
+      "status": "passed",
+      "detail": "The domain is nonempty. The negated allocation property is unsatisfiable."
+    },
+    {
+      "id": "sarif-gate",
+      "title": "SARIF gate counts",
+      "method": "exhaustive",
+      "scope": "Check active, suppressed and blocking totals against the finite policy model.",
+      "assumptions": [
+        "One inline rule and result per combination, plus one aggregation report.",
+        "Only the listed scores, levels, kinds, baselines, suppressions and thresholds are covered."
+      ],
+      "engine": "Node v24.22.3",
+      "digest": "a61689789090b2b6ae60e7f110e5dad1bef34af4b9155a998ef0875c2b90b9a2",
+      "cases": 3150001,
+      "status": "passed",
+      "detail": "Counts matched the policy for every combination and one multi-run report."
+    }
+  ]
+}

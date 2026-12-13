@@ -1,0 +1,32 @@
+name: Verification
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --only-binary=:all: z3-solver==4.13.4.0
+      - run: npm run verify -- --out "$RUNNER_TEMP/verification.json"
+      - name: Keep the receipt even if a property failed
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: srp-verification
+          path: ${{ runner.temp }}/verification.json
+          if-no-files-found: error
+      - run: npm run test:verification
