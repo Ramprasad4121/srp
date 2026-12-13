@@ -33,11 +33,12 @@ export function review(audit, index, sample, previous) {
       <div><h1>${escape(audit.name)}</h1>
         <div class="meta"><span class="network">${chain(audit.network)}${audit.network}</span>
           <code>${audit.revision ? escape(audit.revision) : "Local snapshot"}</code>${badge(audit)}
+          ${audit.reviewer ? `<span>Reviewer · ${escape(audit.reviewer)}</span>` : ""}
         </div>
       </div>
       <div class="actions audit-tools">
         ${actions([["attach", audit.receipt ? "Receipt · " + audit.receipt.status : "Verification", "layers"],
-                   ["update", "New revision", "plus"], ["export","Export","download","primary"]])}
+                   ["update", "New revision", "plus"], ["handoff", "Handoff", "arrow"], ["export","Export","download","primary"]])}
         <button class="btn" data-action="manage" aria-label="Audit options">${icon("more")}</button>
       </div>
     </div>

@@ -312,6 +312,31 @@ dialog h2 { overflow-wrap: anywhere }
 @media (max-width: 490px) {
   .audit-tools { display: grid; grid-template-columns: 1fr 1fr; width: 100% }
   .audit-tools .btn:last-child { grid-row: 1; grid-column: 2; justify-self: end }
-  .audit-tools .btn:first-child { justify-self: start }
+  .audit-tools .btn:first-child { justify-self: start; grid-column: 1 / -1; grid-row: 1; max-width: calc(100% - 55px) }
+  .audit-tools .btn:nth-last-child(2) { grid-column: 1 / -1 }
   .detail .file-bar .actions { flex-wrap: wrap }
+}
+.labs { color: #ccc; display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 550 }
+.labs:hover { color: var(--orange) }
+.handoff-actions { display: grid; gap: 10px }
+.running { margin-top: 24px }
+.label small { overflow: hidden; white-space: nowrap }
+dialog li { overflow-wrap: anywhere }
+@media (max-width: 880px) {
+  .labs { font-size:12px }
+  .labs svg { display:none }
+  .bar { gap: 18px }
+  nav, .tools { gap: 16px }
+}
+@media (max-width: 740px) {
+  .bar { gap: 3px }
+  nav { gap: 26px }
+  .tools { gap: 10px }
+  .hero .eyebrow { letter-spacing: .06em }
+}
+@media (max-width: 365px) {
+  .tools .space { padding: 0 6px; font-size: 11px; gap: 2px }
+  .brand { font-size: 20px }
+  .brand img { width: 25px }
+  .hero .eyebrow:before { display: none }
 }
