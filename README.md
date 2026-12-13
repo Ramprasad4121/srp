@@ -2,7 +2,7 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Security Reasoning Protocol (SRP) helps smart contract developers and auditors review code across revisions. The browser workspace tracks file coverage, reviewer notes and verification evidence. The existing EVM and Solana tools support JSON, SARIF and MCP.
+Security Reasoning Protocol (SRP) helps smart contract developers and auditors review code across revisions. The browser workspace tracks file coverage, reviewer notes and verification evidence. Its agent-native EVM and Solana tools support JSON, SARIF and MCP.
 
 ## Start a review
 
