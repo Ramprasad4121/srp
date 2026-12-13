@@ -1,0 +1,317 @@
+@font-face {
+  font-family: Geist;
+  src: url("geist.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --bg: #101010;
+  --panel: #171717;
+  --line: #2c2c2c;
+  --muted: #a4a4a4;
+  --orange: #ff602d;
+  --fg: #f5f4f1;
+  --green: #6bc797;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --gutter: max(5.5vw, (100vw - 1216px)/2);
+  font: 15px/1.5 Geist, system-ui, sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body, h1, h2, h3, p, pre { margin: 0 }
+button, input, select, textarea { font: inherit; color: inherit }
+button, a { -webkit-tap-highlight-color: transparent; transition: color .15s, background-color .15s, border-color .15s }
+button { cursor: pointer; padding: 0; border: none; background: none; display: inline-flex; justify-content: center; align-items: center }
+button:disabled { opacity: .55; cursor: default }
+a { text-decoration: none; color: inherit }
+svg { flex-shrink: 0; display: block }
+:focus-visible { outline: 2px solid #ff8d65; outline-offset: 4px }
+::selection { background: #b94018; color: white }
+.skip { position: absolute; top: -100px; background: var(--bg); padding: 12px; z-index: 2 }
+.skip:focus { top: 0 }
+.wrap { width: calc(100% - 2 * var(--gutter)); margin-inline: auto }
+.top { background: #101010; border-bottom: 1px solid var(--line) }
+.bar, .brand, nav, nav a, .tools, .github, .actions, .controls, .search, .switcher, .btn, .spread,
+.project, .network, .badge, .progress, .label small, .eyebrow, .resource, .command, .back { display: flex; align-items: center }
+.bar { height: 76px; gap: clamp(38px,5vw,84px) }
+.brand { font-size: 27px; line-height: 1; font-weight: 730; letter-spacing: -.055em; gap: 10px }
+nav { height: 100%; gap: 34px }
+nav a { position: relative; height: 100%; font-size: 14px; font-weight: 500; color: #a9a9a9 }
+nav a[aria-current], nav a:hover, .github:hover { color: white }
+nav a[aria-current]::after { content:""; position:absolute; bottom:-1px; inset-inline:0; height:2px; background:var(--orange) }
+.tools { margin-left: auto; gap: 26px }
+.github { gap: 9px; font-size: 14px; font-weight: 500; color: #d7d7d7 }
+.github svg:last-child { color: var(--muted); margin-left: -5px }
+.btn {
+  display: inline-flex; gap: 9px; flex-shrink: 0; justify-content: center;
+  padding: 0 17px; min-height: 42px; font-size: 14px; font-weight: 520;
+  line-height: 1.25; border: 1px solid #3b3b3b; background: #1b1b1b; border-radius: 7px;
+}
+.btn:hover, .switcher button:hover { background: #252525; border-color: #555 }
+.space { min-height: 37px; background: transparent; font-size: 13px; padding: 0 13px; border-color:#343434 }
+.space svg:last-child { color: #bbb; margin-left: 3px }
+.primary { background: var(--orange); border-color: var(--orange); color: #130e0a; font-weight: 600 }
+.primary:hover { background: #ff794e; border-color: #ff794e }
+.hero { border-bottom: 1px solid #303030; position: relative; isolation: isolate; background: #101010 }
+.hero:before {
+  content: ""; position: absolute; inset: 0 0 0 auto; z-index: -1;
+  width: min(68%, 1020px);
+  background: url(temple.webp) 50% bottom / auto 100% no-repeat;
+  mask-image: linear-gradient(to right,transparent,black 26%);
+}
+.hero .wrap { padding-block: clamp(58px, 4.85vw, 80px) }
+.eyebrow { gap: 12px; font: 12px/1.5 var(--mono); letter-spacing: .11em; color: var(--orange); text-transform: uppercase }
+.eyebrow:before { content: ""; height: 1px; width: 30px; background: currentColor }
+h1 { font-size: clamp(54px,5.4vw,84px); line-height: 1.09; font-weight: 530; letter-spacing: -.062em; margin: 17px 0 14px }
+.hero p, .sub > p { color: #b3b2af; font-size: 16px; line-height: 1.6; letter-spacing: -.014em; max-width: 48% }
+.actions { gap: 12px; flex-wrap: wrap }
+.hero .actions, .sub > .actions { margin-top: 30px }
+.hero .btn { min-height: 45px; padding: 0 19px; font-size: 14.5px }
+.hero .primary svg { stroke-width: 2 }
+.audits { padding: 40px 0 80px }
+.controls { gap: 10px; margin-bottom: 23px }
+h2 { font-size: 25px; line-height: 1.25; font-weight: 550; letter-spacing: -.04em }
+.controls h2 { display: flex; align-items: center; gap: 12px; margin-right: auto }
+#count { font: 13px/22px var(--mono); background: #242424; border: 1px solid #323232; padding: 0 7px; color: #c8c8c8; border-radius: 6px }
+.search, .switcher, .controls .btn { height: 38px; min-height: 38px; border: 1px solid #343434; border-radius: 7px; font-size: 13px; background: #151515 }
+.controls .btn { padding: 0 13px; color: #ddd }
+.controls .btn:hover { background: #242424 }
+#filters:empty { display: none }
+#filters { color: var(--orange) }
+.search { gap: 9px; padding: 0 11px; width: 222px; color: #989898 }
+.search:focus-within { border-color: #949494 }
+.search input { width: 100%; min-width: 0; padding: 0; background: none; outline: 0; border: none; font-size: inherit; color: var(--fg) }
+.search input::placeholder { color: #939393 }
+kbd { font: 12px/18px var(--mono); padding: 0 5px; border: 1px solid #3a3a3a; border-radius: 4px; background: #202020 }
+.switcher { padding: 3px; gap: 2px }
+.switcher button { height: 100%; color: #989898; border-radius: 4px; width: 32px }
+.switcher [aria-pressed=true] { background: #323232; color: #fff; box-shadow: 0 1px 3px #0003 }
+.audit-list, .tiles .audit-row, .empty, .panel, .receipt, .review { border: 1px solid #303030; border-radius: 11px; background: #141414 }
+.row { display: grid; grid-template-columns: 29% 17% 17% 21% 1fr 18px; padding: 0 24px; align-items: center; gap: 0 }
+.columns { height: 45px; font: 11px var(--mono); letter-spacing: .09em; text-transform: uppercase; color: #a0a0a0; background: #1a1a1a; border-radius: 10px 10px 0 0 }
+.audit-row { border-top: 1px solid var(--line); min-height: 82px; font-size: 14px; color: #d3d3d3 }
+.audit-list .audit-row:last-child { border-radius: 0 0 10px 10px }
+.audit-row:hover { background: #1c1c1c }
+.audit-row > svg { color: #888 }
+.audit-row:hover > svg { color: var(--orange) }
+.project { min-width: 0; gap: 14px; padding-right: 15px }
+.mark { height: 41px; width: 41px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: color-mix(in srgb, currentColor 11%, #141414); border: 1px solid color-mix(in srgb, currentColor 18%, #141414) }
+.m0 { color: #b6a1ff }
+.m1 { color: #66dece }
+.m2 { color: #75a8ff }
+.m3 { color: #fac581 }
+.label { min-width: 0 }
+.label strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; color: #f1f1ef; font-weight: 550; letter-spacing: -.018em }
+.label small { gap: 6px; font: 12px/1.45 var(--mono); color: #9b9b9b; margin-top: 3px }
+.network { gap: 8px }
+.badge { gap: 6px; width: fit-content; font-size: 12px; font-weight: 500; color: #b4b4b4; text-transform: capitalize; border-radius: 20px; padding: 4px 10px; background: color-mix(in srgb, currentColor 8%, transparent); border: 1px solid color-mix(in srgb, currentColor 15%, transparent) }
+.reviewing, .incomplete { color: #ff9764 }
+.checked, .passed { color: var(--green) }
+.failed, .danger { color: #ff867b }
+.progress { font: 12px var(--mono); gap: 12px; white-space: nowrap }
+.track { width: min(47%, 94px); height: 5px; border-radius: 2px; background: #363636; overflow: hidden }
+.track span { display: block; height: 100%; background: #e4e3df; border-radius: inherit }
+.checked + .progress .track span { background: var(--green) }
+time, .muted { color: var(--muted) }
+time { font-size: 13px }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(330px,100%),1fr)); gap: 16px }
+.tiles .columns { display: none }
+.tiles .audit-row { grid-template-columns: 1fr auto; gap: 20px; padding: 22px }
+.tiles .project { grid-column: 1/3 }
+.tiles .audit-row > svg { grid-area: 1/2; justify-self: end }
+.tiles .progress { grid-column: 1; grid-row: 3 }
+.tiles time { justify-self: end }
+.empty { text-align: center; padding: 64px 20px; color: var(--muted) }
+.empty h3 { color: #eee; margin: 0 0 8px }
+.empty .btn { margin-top: 20px }
+
+/* Forms */
+dialog { width: min(490px, 93%); padding: 0; border: 1px solid #393939; background: var(--panel); border-radius: 15px; color: var(--fg); box-shadow: 0 32px 96px #0009 }
+dialog:has(.receipt) { width: min(710px, 93%) }
+dialog::backdrop { background: #000a; backdrop-filter: blur(5px) }
+dialog form { display: grid; grid-template-columns: minmax(0,1fr); gap: 19px; padding: 28px }
+dialog form > .spread { margin-bottom: 5px }
+.spread, .command, .resource { justify-content: space-between; gap: 12px }
+.spread { flex-wrap: wrap }
+.spread > *, .actions, .editor { min-width: 0 }
+dialog input:not([hidden]), textarea, select {
+  display: block; width: 100%; border: 1px solid #393939; color: var(--fg); border-radius: 6px;
+  background: var(--bg); padding: 10px 12px; margin-top: 7px; font-weight: 400; font-size: 14px
+}
+input[type=file]::file-selector-button { margin-right: 12px; padding: 5px 8px; cursor: pointer }
+textarea { resize: vertical; line-height: 1.65 }
+dialog label, .notes label { font-size: 14px; font-weight: 550 }
+dialog small, .hint, #note-status { color: var(--muted); font-size: 13px }
+dialog p { color: #bdbdbd; font-size: 14px; overflow-wrap: anywhere }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px }
+.drop { display: grid; text-align: center; gap: 10px; border-radius: 9px; border: 1px dashed #474747; background: #131313; padding: 20px 12px }
+.drop p { font-size: 13px }
+.drop .actions { justify-content: center; gap: 8px }
+.drop .btn { min-height: 36px; font-size: 13px; padding: 0 12px }
+.foot { justify-content: end }
+.error { color: #ff8a76 }
+.error:empty, #selection:empty, #toast:empty { display:none }
+#toast { position: fixed; inset: auto 0 22px; margin: auto; width: fit-content; max-width: 90%; background: #393939; color: white; border-radius: 7px; padding: 12px 20px; box-shadow: 0 4px 20px #0006; z-index: 10 }
+
+/* Reference material & evidence */
+.sub { max-width: 850px; padding: 66px 0 90px; overflow-wrap: anywhere }
+.sub h1 { font-size: clamp(38px,5vw,60px) }
+.sub > p { max-width: none }
+.sub p, .receipt p, li { color: #bdbdbd; line-height: 1.65 }
+.panel, .receipt { padding: clamp(19px,3vw,32px); margin-top: 30px; overflow-wrap: anywhere }
+.panel h2, .panel p, .receipt p { margin: 0 0 15px }
+.panel h3 { margin: 24px 0 5px; font-size: 18px; font-weight: 550 }
+.panel p:last-child { margin-bottom: 0 }
+.panel ol, .receipt ul { padding-left: 20px }
+li { margin-bottom: 8px; padding-left: 4px }
+.panel ol { margin-bottom: 26px }
+.resource { border-top: 1px solid var(--line); padding-block: 15px }
+.resource:last-child { padding-bottom: 0 }
+.resource:hover, .back:hover, .text:hover, .panel p a { color: var(--orange) }
+.command { margin-top: 22px; padding: 13px 16px; border-radius: 7px; border: 1px solid var(--line); background: #0c0c0c; font: 14px/1.6 var(--mono) }
+.receipt .spread { margin-bottom: 12px }
+.receipt details { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 20px }
+summary { cursor: pointer; font-size: 17px; font-weight: 550; margin-bottom: 12px }
+summary .badge { display: inline-flex; vertical-align: middle; margin-left: 7px }
+.receipt small { color: #ccc }
+.receipt code { display: block; margin-top: 8px; color: var(--muted); font: 12px/1.6 var(--mono) }
+dialog .receipt { margin: 0; font-size: 14px; padding: 16px }
+dialog .receipt h2 { font-size: 18px }
+
+/* File review */
+.detail { padding: 32px 0 80px; overflow-wrap: anywhere }
+.back, .text { color: #c6c6c6; gap: 8px; font-size: 14px; width: fit-content }
+.back { margin-bottom: 25px }
+.detail h1 { font-size: clamp(32px, 3vw, 46px); margin: 0 0 14px }
+.meta { display: flex; gap: 17px; flex-wrap: wrap; align-items: center; font-size: 14px; color: #ccc }
+.meta code { font-size: 13px; color: var(--muted) }
+.hint { margin-top: 16px }
+.review { margin-top: 26px; display: grid; grid-template-columns: minmax(210px,23%) 1fr }
+.review aside { border-right: 1px solid var(--line) }
+.files-head { padding: 22px }
+.files-head h3 { font-size: 15px; margin-bottom: 10px; font-weight: 550 }
+.paths { max-height: 68vh; overflow: auto }
+.paths button { color: #c4c4c4; display: flex; width: 100%; padding: 14px 22px; justify-content: start; gap:10px; text-align: left; font: 13px/1.5 var(--mono) }
+.paths [aria-current] { background: #26211f; color: #ffa283; box-shadow: inset 2px 0 var(--orange) }
+.paths button:hover { background-color: #282828 }
+.paths button:focus-visible { outline-offset:-3px }
+.file-bar, .notes { padding: 17px 22px }
+.file-bar strong { font: 14px var(--mono) }
+.file-bar .btn, .notes .btn { padding: 0 12px; font-size: 13px; min-height: 35px }
+.source { overflow: auto; min-height: 230px; max-height: 48vh; display: flex; background: #0e0e0e; border-block: 1px solid var(--line); padding: 18px 22px; gap: 22px; color: #ddd }
+.source pre, .source code { font: 13.5px/1.8 var(--mono); tab-size: 4 }
+.gutter { user-select: none; color: #888; text-align: right }
+.notes .spread { margin-top: 14px }
+
+@media (min-width: 1720px) {
+  .hero:before { width: 1060px; right: max(0px, 50vw - 920px); mask-image: linear-gradient(90deg,transparent,#000 20% 80%,transparent) }
+}
+@media (max-width: 1100px) {
+  :root { --gutter: 4vw }
+  .hero:before { width: 62%; background-position: 55% bottom; mask-image: linear-gradient(90deg,transparent,#000 30%) }
+  .hero p { max-width: 44%; font-size: 15px }
+  .row { padding: 0 16px; grid-template-columns: 29% 16% 18% 22% 1fr 16px }
+  .project { gap: 10px }
+  .bar { gap: 35px }
+  nav, .tools { gap: 22px }
+  .github span, .github svg:last-child { display:none }
+}
+@media (max-width: 880px) {
+  .bar { gap: 28px }
+  .hero h1 { font-size: 49px }
+  .hero:before { background-size: auto 88%; mask-image: linear-gradient(to right,transparent,#000 43%), linear-gradient(to bottom,transparent 10%,#000 15%); mask-composite: intersect }
+  .row { grid-template-columns: 34% 20% 21% 1fr 16px }
+  .row time, .columns span:last-child { display:none }
+  .progress { gap: 8px }
+  .track { width: 40% }
+  .audit-list .mark { width: 34px; height: 34px }
+  .audit-list .mark svg { width: 21px }
+  .label strong { font-size: 14px }
+  .audit-row { font-size: 13px }
+  .detail > .spread { gap: 20px }
+  .review { display: block }
+  .review aside { border: 0; border-bottom: 1px solid var(--line) }
+  .paths { max-height: 145px }
+  .files-head { display: flex; align-items: center; padding: 15px; gap: 16px }
+  .files-head .progress { flex: 1 }
+  .files-head h3 { margin:0 }
+  .paths button { padding: 10px 15px }
+}
+@media (max-width: 740px) {
+  :root { --gutter: 5vw }
+  .bar { height: auto; padding-top: 15px; flex-wrap: wrap; gap: 5px }
+  nav { flex: 0 0 100%; height: 47px; order: 2; gap: 28px }
+  .brand { font-size: 23px; gap: 7px }
+  .brand img { width: 29px }
+  .tools { gap: 13px }
+  .space { min-height: 34px; padding: 0 10px; gap: 7px; font-size: 12px }
+  .hero .wrap { padding: 42px 0 45px }
+  .hero h1 { font-size: clamp(34px,7.5vw,48px); margin-top: 15px }
+  .hero .btn { padding: 0 13px; min-height: 42px; font-size: 14px }
+  .hero p { max-width: 54% }
+  .hero:before { width: 58%; background-position: 61% bottom; background-size: auto 80%; mask-image: linear-gradient(to right,transparent,#000 65%), linear-gradient(to bottom,transparent 19%,#000 24%) }
+  .eyebrow { font-size: 10px; gap: 8px }
+  .eyebrow:before { width: 22px }
+  .controls { display: grid; grid-template-columns: 1fr auto; gap: 17px 10px; margin-bottom: 17px }
+  .switcher { grid-area: 1/2; width: fit-content; justify-self: end }
+  .search { width: auto; min-width: 0 }
+  .search input { font-size: 16px }
+  .search kbd { display: none }
+  .controls h2 { font-size: 23px }
+  .audits { padding-top: 25px }
+  .columns { display:none }
+  .audit-list .audit-row:first-of-type { border-top: none; border-radius: 10px 10px 0 0 }
+  .audit-list .audit-row { grid-template-columns: 1fr auto; gap: 16px 4px; padding: 18px 16px }
+  .audit-list .project { gap: 12px; padding-right: 4px }
+  .audit-list .network { grid-area: 2/1; font-size: 13px }
+  .network svg { width: 15px }
+  .audit-list .progress, .audit-list .badge { justify-self: end }
+  .audit-list .progress { justify-content: end; width: 105px; gap: 8px }
+  .badge { font-size: 11.5px; padding: 3px 8px }
+  .audit-list .audit-row > svg { display:none }
+  .actions { gap: 8px }
+  .detail .btn { font-size: 13px; padding: 0 10px; gap: 5px; min-height: 37px }
+  .detail .meta { gap: 10px }
+  .file-bar, .notes, .source { padding: 16px }
+  .source { gap: 13px }
+  .source pre, .source code { font-size: 12px }
+  .sub { padding-top: 38px }
+  .sub p, li { font-size: 14px }
+  dialog form { padding: 20px; gap: 16px }
+  .drop .btn { padding: 0 9px; gap: 5px }
+  .two { grid-template-columns: minmax(0,1fr) }
+}
+@media (max-width: 540px) {
+  .hero .wrap { padding: 36px 0 47vw }
+  .hero:before { width: 100%; background-position: 65% bottom; background-size: auto 45vw; mask-image: linear-gradient(0deg,#000 0 36vw,transparent 45vw) }
+  .hero h1 { font-size: 10.5vw }
+  .hero p { max-width: 360px; width: 100%; font-size: 14px }
+  .hero .actions { margin-top: 22px }
+  .hero .btn { padding-inline: 14px; gap: 6px }
+}
+@media (max-width: 365px) {
+  .space svg:first-child, .github, .audit-list .mark { display:none }
+  nav { gap: 19px }
+  .hero .btn { padding-inline:10px }
+  .audit-list .audit-row { padding-inline: 12px }
+}
+
+dialog:has(.comparison) { width: min(1200px, 95%) }
+dialog h2 { overflow-wrap: anywhere }
+.comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px }
+.comparison h3 { font-weight: 500; font-size: 15px; margin-bottom: 10px }
+.comparison pre { background: var(--bg); padding: 16px; overflow: auto; height: 60vh; font: 13px/1.6 var(--mono); border: 1px solid var(--line); border-radius: 7px }
+@media (max-width: 740px) {
+  .comparison { grid-template-columns: minmax(0, 1fr) }
+  .comparison pre { height: 28vh }
+}
+@media (max-width: 490px) {
+  .audit-tools { display: grid; grid-template-columns: 1fr 1fr; width: 100% }
+  .audit-tools .btn:last-child { grid-row: 1; grid-column: 2; justify-self: end }
+  .audit-tools .btn:first-child { justify-self: start }
+  .detail .file-bar .actions { flex-wrap: wrap }
+}
