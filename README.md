@@ -27,6 +27,7 @@ Security Reasoning Protocol (SRP) is an agent-native Web3 security scanner for E
 - MCP adapters, PostgreSQL / Redis storage, and real identity are not built; demo tokens and a JSON file store are for local use only.
 
 ## Quick Start
+
 To check fee allocation math with Z3 and exhaustively exercise the SARIF gate, follow the [verification harness guide](docs/verification.md). Run `npm run verify -- --out verification.json` to save the scope, assumptions and result of each check.
 
 To validate a SARIF report and enforce a severity threshold in CI, see the [SRP CI installation and usage guide](docs/srp-ci.md).
