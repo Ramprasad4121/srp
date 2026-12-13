@@ -28,6 +28,8 @@ Security Reasoning Protocol (SRP) is an agent-native Web3 security scanner for E
 
 ## Quick Start
 
+To check fee allocation math with Z3 and exhaustively exercise the SARIF gate, follow the [verification harness guide](docs/verification.md). Run `npm run verify -- --out verification.json` to save the scope, assumptions and result of each check.
+
 To validate a SARIF report and enforce a severity threshold in CI, see the [SRP CI installation and usage guide](docs/srp-ci.md).
 
 Scan a project (Node >= 22.18, no install, no dependencies):
