@@ -2,7 +2,13 @@
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Security Reasoning Protocol (SRP) is an agent-native Web3 security scanner for EVM and Solana protocols: deterministic, offline analysis with stable JSON, SARIF, and MCP outputs that AI coding agents and CI can call directly. It is designed around evidence-first security workflows: intent extraction, vulnerability discovery, adversarial debate, exploit validation, runtime monitoring, and audit-grade reporting.
+Security Reasoning Protocol (SRP) helps smart contract developers and auditors review code across revisions. The browser workspace tracks file coverage, reviewer notes and verification evidence. The existing EVM and Solana tools support JSON, SARIF and MCP.
+
+## Start a review
+
+With Node 22.18 or newer, run `npm run dev` and open [the audit workspace](http://localhost:8080/). Choose **New audit** and select a source folder. On the next revision, compare changed files and keep the previous review decisions for identical files.
+
+Reviews stay in your browser. Share a Markdown handoff or export the complete review with source as JSON. See the [workspace guide](docs/workspace.md) for limits, receipts and backups.
 
 ## What works today
 
@@ -50,7 +56,7 @@ npm test
 npm run dev
 ```
 
-Open `http://localhost:8080` and paste the local demo token (demo tokens are disabled when `NODE_ENV=production`; set `SRP_TOKENS` there):
+For the API console, open `http://localhost:8080/console.html` and paste the local demo token (demo tokens are disabled when `NODE_ENV=production`; set `SRP_TOKENS` there):
 
 ```text
 srp_demo_admin_token

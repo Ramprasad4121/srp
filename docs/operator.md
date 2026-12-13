@@ -8,7 +8,7 @@ Run:
 npm run dev
 ```
 
-Open `http://localhost:8080`. Use `srp_demo_admin_token` for all local dashboard features.
+Open the [audit workspace](workspace.md) at `http://localhost:8080/` or the API console at `http://localhost:8080/console.html`. Use `srp_demo_admin_token` for all local dashboard features.
 
 ## Security Rules
 

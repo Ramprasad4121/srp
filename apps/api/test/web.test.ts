@@ -21,8 +21,24 @@ before(async () => {
 });
 after(() => { server.close(); rmSync(dir, { recursive: true, force: true }); });
 
-test("console shell and assets are served", async () => {
+test("workspace entry point and local assets are served", async () => {
   const html = await (await fetch(`${base}/`)).text();
+  assert.match(html, /workspace\/main.js/);
+  for (const [file, type] of Object.entries({
+    "style.css": "text/css", "main.js": "text/javascript", "records.js": "text/javascript",
+    "reviews.js": "text/javascript", "editor.js": "text/javascript", "ui.js": "text/javascript",
+    "icons.js": "text/javascript", "examples.js": "text/javascript", "example.json": "application/json",
+    "temple.webp": "image/webp", "brand.svg": "image/svg+xml", "geist.woff2": "font/woff2"
+  })) {
+    const response = await fetch(`${base}/workspace/${file}`);
+    assert.equal(response.status, 200, file);
+    assert.equal(response.headers.get("content-type")?.split(";")[0], type, file);
+    assert.ok((await response.arrayBuffer()).byteLength > 0, file);
+  }
+});
+
+test("console shell and assets are served", async () => {
+  const html = await (await fetch(`${base}/console.html`)).text();
   assert.match(html, /SRP Console/);
   for (const asset of ["app.js", "styles.css", "mock-data.js"]) {
     assert.match(html, new RegExp(asset.replace(".", "\\.")));
@@ -46,5 +62,5 @@ test("demo data is the sample Vault with three proven high findings", () => {
 });
 
 test("UI copy has no em or en dashes", () => {
-  for (const file of ["index.html", "app.js", "styles.css"]) assert.doesNotMatch(readFileSync(pub(file), "utf8"), /[\u2013\u2014]/, file);
+  for (const file of ["index.html", "console.html", "app.js", "styles.css"]) assert.doesNotMatch(readFileSync(pub(file), "utf8"), /[\u2013\u2014]/, file);
 });
