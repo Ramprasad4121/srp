@@ -9,7 +9,7 @@ const source = fileURLToPath(new URL("../apps/web/public/", import.meta.url));
 const publicFiles = [
   "brand.svg", "manrope.woff2", "Manrope-LICENSE.txt", "plex-mono.woff2", "PlexMono-LICENSE.txt",
   "spec.js", "spec.css", "report.js", "cycle.js", "cycle.css", "github.js", "github.css", "threads.js", "threads.css", "style.css",
-  "draft.css", "draft.js", "main.js", "examples.js", "example.json", "ui.js",
+  "draft.css", "draft.js", "library.js", "main.js", "examples.js", "example.json", "ui.js",
   "records.js", "reviews.js", "editor.js", "icons.js", "engine.js", "checks.js", "srp.wasm"
 ];
 

@@ -1,3 +1,4 @@
+import { refs, referenceLibrary } from "./library.js";
 import { icon, chain, mark } from "./icons.js";
 import { auditStatus, networks } from "./records.js";
 
@@ -6,11 +7,7 @@ export const escape = value => String(value).replaceAll("&", "&amp;").replaceAll
   .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 export const hosted = !!document.querySelector('meta[name="srp-site"]');
 const r12 = hosted ? "/srp" : "https://r12labs.xyz/srp";
-export const refs = [
-  ["Solodit", "https://solodit.xyz/"],
-  ["Pashov · ai-web3-security", "https://github.com/pashov/ai-web3-security"]
-];
-
+export { refs };
 export function actions(items) {
   return items.map(([id, label, glyph, style = ""]) =>
     `<button type="button" data-action="${id}" class="btn ${style}">${glyph ? icon(glyph) : ""}${label}</button>`
@@ -177,18 +174,16 @@ export function resources() {
     <section class="panel">
       <h2>Review a revision</h2>
       <ol>
-        <li>Start a new audit. Select source files or a complete folder and enter the Git revision if known. Reviews stay in this browser.</li>
+        <li>Import a public GitHub pull request or choose local files. Confirm the scope and network. Reviews stay in this browser.</li>
         <li>Record decisions and references beside each file. Mark reviewed files to track manual coverage. Completion counts human reviews only.</li>
-        <li>Use New revision with the full updated folder. SRP keeps the old snapshot and reopens changed files. Use the same folder root each time.</li>
+        <li>Use Refresh PR or New revision with the full updated folder. SRP keeps the old snapshot and reopens changed files. Use the same folder root each time.</li>
         <li>Use Handoff to start an independent review. A fresh copy keeps the source and clears previous decisions, notes and receipts.</li>
         <li>Return a review record for comparison without sharing code or notes. Full JSON includes source and notes. Use it for backups and handoffs to another device.</li>
-        <li>Draft handoff lets you edit a summary request, choose a provider and model, and supply your own key for one request. The provider receives the visible text, which can include excerpts from notes.</li>
+        <li>Draft handoff sends an editable preview only when you choose Send. Select OpenAI, Anthropic, Gemini or OpenRouter with a one-use key, or use Ollama where your browser permits it. Remove sensitive excerpts before sending.</li>
       </ol>
       <div class="actions"><a href="#/audits" class="btn">Audits ${icon("arrow")}</a><a class="btn" href="#/verification">Verification ${icon("arrow")}</a></div>
     </section>
-    <section class="panel"><h2>Community references</h2>
-      ${refs.map(([title,url]) => `<a class="resource" href="${url}" target="_blank" rel="noreferrer">${title}${icon("external")}</a>`).join("")}
-    </section>
+    ${referenceLibrary()}
     <section class="panel"><h2>Project</h2>
       ${hosted ? "" : `<a class="resource" href="console.html">SRP Console ${icon("arrow")}</a>`}
       <a class="resource" href="${r12}">SRP at R12 Labs ${icon("arrow")}</a>
