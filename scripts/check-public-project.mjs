@@ -2,13 +2,41 @@
 // Run with the directory produced by export-workspace.mjs. No paid model calls.
 import { chromium, firefox, webkit } from "playwright-core";
 import { readFileSync as read } from "node:fs";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 
 const folder = process.argv[2];
 assert(folder, "Supply the exported workspace directory");
-const home = "http://127.0.0.1/index.html";
+// Serve workers and their module imports through HTTP too. Browser engines
+// differ on whether Playwright page routes intercept requests from workers.
+const types = {
+  html: "text/html",
+  js: "text/javascript",
+  css: "text/css",
+  wasm: "application/wasm",
+  svg: "image/svg+xml",
+  json: "application/json",
+  woff2: "font/woff2",
+};
+const server = createServer((req, res) => {
+  const path = new URL(req.url, "http://127.0.0.1").pathname;
+  if (req.method === "GET" && /^\/(index\.html|workspace\/[a-zA-Z0-9_-]+\.[a-z0-9]+)$/.test(path)) {
+    try {
+      const bytes = read(join(folder, path.slice(1)));
+      res.writeHead(200, {
+        "Content-Type": types[path.split(".").pop()] || "application/octet-stream",
+      });
+      res.end(bytes);
+      return;
+    } catch {
+      /* Missing assets must return 404. */
+    }
+  }
+  res.writeHead(404).end();
+});
 const cases = [
   {
     id: 6926,
@@ -38,17 +66,16 @@ const browser = await { chromium, firefox, webkit }[engine].launch(
       : { channel: "chrome" }
     : {},
 );
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+const home = "http://127.0.0.1:" + server.address().port + "/index.html";
 const relay = process.argv.includes("--node-fetch");
 const cache = new Map();
 const proxy = async (route) => {
   const r = route.request(),
     url = new URL(r.url());
   if (r.method() !== "GET") return route.abort();
-  if (
-    url.origin === new URL(home).origin &&
-    /^\/(index\.html|workspace\/[a-zA-Z0-9_-]+\.[a-z0-9]+)$/.test(url.pathname)
-  )
-    return route.fulfill({ path: join(folder, url.pathname.slice(1)) });
+  if (url.origin === new URL(home).origin) return route.continue();
   if (
     !["api.github.com", "raw.githubusercontent.com"].includes(url.hostname) ||
     url.protocol !== "https:"
@@ -87,10 +114,18 @@ const file = (name, text) => ({
   buffer: Buffer.from(text),
 });
 const issue = [];
+const diagnostics = [];
+let lastStep = "starting";
 async function fresh(width) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   await page.route("**/*", proxy);
   page.on("pageerror", (e) => issue.push(e.message));
+  page.on("requestfailed", (r) =>
+    diagnostics.push(new URL(r.url()).hostname + " " + r.failure()?.errorText),
+  );
+  page.on("response", (r) => {
+    if (r.status() >= 400) diagnostics.push(new URL(r.url()).hostname + " " + r.status());
+  });
   page.setDefaultTimeout(20000);
   await page.goto(home);
   await page.locator("#query").waitFor();
@@ -115,7 +150,10 @@ async function trial({ id, width, root, head, mergeBase, diffs, content }) {
   const { l, a, submit, download, backup } = controls(page);
   const t = (cmd) => l('[data-thread="' + cmd + '"]').click();
   const label = id + " " + width;
-  const step = (msg) => console.log(label, msg);
+  const step = (msg) => {
+    lastStep = label + " " + msg;
+    console.log(lastStep);
+  };
   try {
     await a("github");
     await l("#gh-url").fill("https://github.com/OpenZeppelin/openzeppelin-contracts/pull/" + id);
@@ -273,7 +311,11 @@ async function trial({ id, width, root, head, mergeBase, diffs, content }) {
     assert.deepEqual(issue, []);
     step("context change started fresh, preserved the original and created exactly one revision");
   } catch (e) {
-    console.error(label, await page.locator("dialog[open] .error").allTextContents());
+    diagnostics.push(
+      ...(await page
+        .locator("dialog[open] .error, #toast, dialog[open] [role=status]")
+        .allTextContents()),
+    );
     throw e;
   } finally {
     await page.close();
@@ -282,6 +324,24 @@ async function trial({ id, width, root, head, mergeBase, diffs, content }) {
 try {
   console.log(engine, browser.version(), relay ? "Node HTTPS relay" : "direct GitHub requests");
   for (const project of cases) await trial(project);
+} catch (error) {
+  // Surface the failing browser step on the PR even without a log download.
+  const message = [lastStep, error.message.slice(0, 600), ...issue, ...diagnostics.slice(-6)].join(
+    " | ",
+  );
+  if (process.env.GITHUB_ACTIONS)
+    console.error(
+      "::error title=Project QA " +
+        engine +
+        "::" +
+        message
+          .replaceAll("%", "%25")
+          .replaceAll("\r", "%0D")
+          .replaceAll("\n", "%0A")
+          .slice(0, 1500),
+    );
+  throw error;
 } finally {
+  server.close();
   await browser.close();
 }
