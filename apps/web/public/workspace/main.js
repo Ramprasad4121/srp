@@ -1,3 +1,6 @@
+import { openGithub } from "./github.js";
+import { openThreads } from "./threads.js";
+import { snapshotId, advance, openChanges, showDiff } from "./cycle.js";
 import { openDraft } from "./draft.js";
 import { sampleAudits } from "./examples.js";
 import { validateAudit, validateReceipt, auditMarkdown, reviewRecord, compareRecord, independentReview } from "./records.js";
@@ -8,6 +11,7 @@ import { icon } from "./icons.js";
 
 const dialog = $("dialog");
 const samples = sampleAudits();
+const recovery = [];
 let db, audits = [], current, inspected;
 let examples = true, grid = false, fileIndex = 0;
 let filters = {};
@@ -90,9 +94,14 @@ function route() {
   }
   if (current) {
     fileIndex = Math.max(0, current.files.findIndex(file => !file.reviewed));
+    try {
+      const saved = sessionStorage.getItem("srp.cursor."+current.id);
+      if (saved && current.files[Number(saved)]) fileIndex = Number(saved);
+    } catch { /* Session storage is optional. */ }
     renderFile();
   } else if (page === "audits") {
     $("#main").innerHTML = heading();
+    if (recovery.length) $("#main").insertAdjacentHTML("afterbegin",`<div class="wrap panel"><p>${recovery.length} local reviews could not be opened. Save the raw data before clearing storage. It may contain source and notes.</p>${actions([["recover","Download unreadable records","download"]])}</div>`);
     $("#query").value = filters.query ?? "";
     $("#query").oninput = event => { filters.query = event.target.value; list(); };
     list();
@@ -109,13 +118,25 @@ function go(path) {
   else location.hash = path;
 }
 
+function parentReview() {
+  return audits.find(item => item.id === current.parentId);
+}
+
 function previousFile() {
-  const previous = audits.find(item => item.id === current.parentId);
+  const previous = parentReview() || (current.baseFiles && {files:current.baseFiles});
   return previous?.files.find(file => file.path === current.files[fileIndex].path);
 }
 
 function renderFile() {
-  $("#main").innerHTML = review(current, fileIndex, examples, previousFile());
+  try { sessionStorage.setItem("srp.cursor."+current.id, String(fileIndex)); } catch { /* Optional. */ }
+  $("#main").innerHTML = review(current, fileIndex, examples, previousFile(), parentReview());
+  const gutter = $(".gutter");
+  if (gutter) gutter.onclick = e => {
+    const line = Number(e.target.dataset.line);
+    if (!line) return;
+    if (dirty()) return notify("Save your note before continuing.");
+    questions({start:line,end:line});
+  };
   $("#note").value = current.files[fileIndex].note;
   $("#note").oninput = () => {
     $("#note-status").textContent = dirty() ? "Unsaved" : "";
@@ -134,7 +155,7 @@ async function create(audit, parentId) {
 }
 
 async function update(changes, move = false) {
-  if (saving) return;
+  if (saving) throw new Error("Wait for the current save to finish.");
   saving = true;
   const audit = current;
   const note = $("#note");
@@ -168,15 +189,30 @@ async function saveFile(toggle) {
   notify(toggle ? (markReviewed ? "File marked reviewed" : "File reopened") : "Note saved");
 }
 
+async function createRevision(previous, input) {
+  const audit={...input, schemaVersion:"srp.review/v2", updatedAt:new Date().toISOString(), receipt:null};
+  if (previous?.reviewer) audit.reviewer=previous.reviewer;
+  await create(previous ? advance(previous,audit) : audit,examples ? undefined : previous?.id);
+}
+
+function github(previous) {
+  openGithub({dialog,previous,accept:input=>createRevision(previous,input)});
+}
+
+function questions(range) {
+  openThreads({dialog, audit:current, index:fileIndex, range, snapshot:snapshotId(current), save:threads=>update({threads})});
+}
+
+function diff(path,before,after,back) {
+  showDiff({modal,dialog,path,before,after,back,fallback:comparison});
+}
+
 function startAudit(previous) {
   let sources;
   modal(previous ? "New revision" : "New audit", sourceForm(previous),
     previous ? "Create revision" : "Create audit", async data => {
       if (!sources) throw new Error("Choose contract files or a folder first.");
-      const audit = { ...Object.fromEntries(data), schemaVersion: "srp.review/v1",
-        updatedAt: new Date().toISOString(), files: sources, receipt: null };
-      if (previous?.reviewer) audit.reviewer = previous.reviewer;
-      await create(audit, examples ? undefined : previous?.id);
+      await createRevision(previous, {...Object.fromEntries(data),files:sources});
     });
   const display = $("#selection");
   const name = dialog.querySelector('[name="name"]');
@@ -194,7 +230,7 @@ function startAudit(previous) {
         if (!name.value) name.value = (first.webkitRelativePath?.split("/")[0] || first.name.replace(/\.[^.]+$/, "")).slice(0, 90);
         if (previous) {
           const diff = prepareRevision(previous, files);
-          sources = diff.files;
+          sources = files;
           display.textContent = `${diff.changed} changed · ${diff.added} added · ${diff.removed} removed · ${diff.unchanged} unchanged`;
         } else {
           sources = files;
@@ -217,7 +253,7 @@ function openJson(kind) {
     : "Choose a verification.json file from the SRP harness. Its scope and assumptions travel with it."}</p>
     <label>JSON file<input type="file" id="json" required accept=".json,application/json"></label>`, title, async () => {
     const file = $("#json").files[0];
-    if (file.size > (importing ? 48 : 2) * 1024 * 1024) throw new Error("File exceeds the JSON size limit.");
+    if (file.size > (importing ? 96 : 2) * 1024 * 1024) throw new Error("File exceeds the JSON size limit.");
     const input = $("#json");
     const data = JSON.parse(await file.text());
     if (target !== current || !dialog.open || !input.isConnected) return;
@@ -255,7 +291,7 @@ function downloadText(data, filename, type = "application/json") {
 }
 
 function download(extension) {
-  const audit = validateAudit(current);
+  const audit = validateAudit({...current,schemaVersion:"srp.review/v2"});
   const markdown = extension === "md";
   const data = markdown ? auditMarkdown(audit) : JSON.stringify(audit, null, 2);
   const name = (audit.name.replace(/[^\p{L}0-9_-]+/gu, "-") || "review") + "-" + (audit.revision || "local");
@@ -280,7 +316,7 @@ function cite() {
 
 function handoff() {
   modal("Review handoff", `
-    <p>Share Full JSON to include source and notes. For a fresh copy without prior decisions or notes, start an independent review before exporting.</p>
+    <p>Full JSON includes source, notes, questions and any PR baseline. For a fresh copy without prior decisions or notes, start an independent review before exporting.</p>
     <div class="handoff-actions">${actions([
       ["independent","Start independent review","plus","primary"],
       ["draft","Draft handoff","file"],
@@ -393,7 +429,12 @@ const commands = {
   },
   close: () => dialog.close(),
   new: () => startAudit(),
-  update: () => startAudit(current),
+  recover: () => downloadText(JSON.stringify(recovery),"srp-recovery.json"),
+  github: () => github(),
+  update: () => current.origin ? github(current) : startAudit(current),
+  threads: () => questions(),
+  changes: () => openChanges({audit:current, previous:parentReview(), modal,dialog,
+    select:index=>{fileIndex=index;renderFile();},save:update,diff}),
   import: () => openJson("import"),
   inspect: () => openJson("inspect"),
   switch: () => modal("Workspace", `<p>My workspace stores audits on this device. Example projects reset on reload.</p>
@@ -420,24 +461,20 @@ const commands = {
     ${actions([["delete",examples ? "Reset example" : "Delete audit",null,"danger"]])}`),
   delete: () => modal(examples ? "Reset example?" : "Delete audit?",
     `<p>This removes your local changes to ${escape(current.name)}.</p>`, examples ? "Reset" : "Delete", async () => {
-      if (examples) Object.assign(current, sampleAudits().find(item => item.id === current.id));
+      if (examples) samples[samples.indexOf(current)] = sampleAudits().find(item => item.id === current.id);
       else {
         await saveAudit(db, current, true);
         audits = audits.filter(item => item.id !== current.id);
       }
       go("#/audits");
     }),
-  export: () => modal("Export audit", `<p>Markdown includes notes, review status and evidence. JSON also includes all source files for continuing a review.</p>
+  export: () => modal("Export audit", `<p>Markdown includes notes, review status and evidence. JSON also includes source files, questions and any PR baseline for continuing a review.</p>
     <div class="actions">${actions([["markdown","Markdown report","download"],["json","Full JSON","download"]])}</div>`),
   markdown: () => download("md"),
   json: () => download("json"),
   compare: () => {
     const file = current.files[fileIndex];
-    modal(file.path, comparison(previousFile().source, file.source));
-    for (const pane of dialog.querySelectorAll("pre")) {
-      const lineHeight = parseFloat(getComputedStyle(pane).lineHeight);
-      pane.scrollTop = Math.max(0, Number($(".comparison").dataset.line) - 4) * lineHeight;
-    }
+    diff(file.path,previousFile().source,file.source);
   },
   attach: showReceipt,
   load: () => openJson("attach"),
@@ -463,7 +500,7 @@ document.addEventListener("click", async event => {
   const button = event.target.closest("button[data-action], button[data-file]");
   if (!button || saving) return;
   const { action, file } = button.dataset;
-  if (dirty() && ["switch", "update", "manage", "export", "attach", "next", "handoff"].includes(action)) {
+  if (dirty() && ["switch", "update", "manage", "export", "attach", "next", "handoff", "threads", "changes"].includes(action)) {
     notify("Save your note before continuing.");
     return;
   }
@@ -474,7 +511,7 @@ document.addEventListener("click", async event => {
       renderFile();
     } else await commands[action]();
   } catch (error) {
-    if (dialog.open) $(".error").textContent = errorMessage(error);
+    if (dialog.open && $(".error")) $(".error").textContent = errorMessage(error);
     else notify(errorMessage(error));
   }
 });
@@ -496,7 +533,7 @@ document.addEventListener("keydown", event => {
 
 try {
   db = await openWorkspace();
-  audits = await allAudits(db);
+  audits = await allAudits(db,recovery);
   const space = localStorage.getItem("srp.space");
   examples = space ? space === "examples" : !audits.length;
 } catch {

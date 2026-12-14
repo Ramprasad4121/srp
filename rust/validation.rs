@@ -143,22 +143,10 @@ pub fn validate_receipt(value: &Value) -> Result<Value> {
     Ok(receipt)
 }
 
-pub fn validate_audit(value: &Value) -> Result<Value> {
-    ensure!(
-        value["schemaVersion"] == "srp.review/v1",
-        "Choose an SRP review file (srp.review/v1)."
-    );
-    let name = text(&value["name"], "Audit name", 90, false)?.trim();
-    ensure!(
-        matches!(
-            value["network"].as_str(),
-            Some("Ethereum" | "Solana" | "Base" | "Arbitrum" | "Polygon" | "Optimism" | "Other")
-        ),
-        "Choose a supported network or Other."
-    );
-    let entries = value["files"]
+pub fn validate_files(value: &Value, allow_empty: bool) -> Result<Vec<Value>> {
+    let entries = value
         .as_array()
-        .filter(|a| (1..=300).contains(&a.len()))
+        .filter(|a| a.len() <= 300 && (allow_empty || !a.is_empty()))
         .context("An audit needs 1 to 300 source files.")?;
     let mut paths = BTreeSet::new();
     let mut files = Vec::with_capacity(entries.len());
@@ -194,15 +182,43 @@ pub fn validate_audit(value: &Value) -> Result<Value> {
             "Expected a reviewed flag for {path}."
         );
         let note = text(&file["note"], &format!("Note for {path}"), 8000, true)?;
-        files.push(json!({"path":path, "source":source, "reviewed":file["reviewed"], "note":note}));
+        let mut item =
+            json!({"path":path, "source":source, "reviewed":file["reviewed"], "note":note});
+        if let Some(inherited) = file
+            .get("inherited")
+            .filter(|_| !allow_empty && file["reviewed"] == true)
+        {
+            item["inherited"] = json!(crate::snapshot::hex(inherited, 64)?);
+        }
+        files.push(item);
     }
+    Ok(files)
+}
+
+pub fn validate_audit(value: &Value) -> Result<Value> {
+    ensure!(
+        matches!(
+            value["schemaVersion"].as_str(),
+            Some("srp.review/v1" | "srp.review/v2")
+        ),
+        "Choose an SRP review file (srp.review/v1 or srp.review/v2)."
+    );
+    let name = text(&value["name"], "Audit name", 90, false)?.trim();
+    ensure!(
+        matches!(
+            value["network"].as_str(),
+            Some("Ethereum" | "Solana" | "Base" | "Arbitrum" | "Polygon" | "Optimism" | "Other")
+        ),
+        "Choose a supported network or Other."
+    );
+    let files = validate_files(&value["files"], false)?;
     let revision = if value["revision"] == "" {
         String::new()
     } else {
         revision(&value["revision"])?
     };
     let mut audit = json!({
-        "schemaVersion":"srp.review/v1", "name":name, "network":value["network"],
+        "schemaVersion":value["schemaVersion"], "name":name, "network":value["network"],
         "revision":revision, "updatedAt":timestamp(&value["updatedAt"], "Review date")?
     });
     audit["files"] = Value::Array(files);
@@ -212,6 +228,11 @@ pub fn validate_audit(value: &Value) -> Result<Value> {
     };
     if let Some(reviewer) = value.get("reviewer") {
         audit["reviewer"] = Value::from(text(reviewer, "Reviewer", 100, true)?.trim());
+    }
+    crate::snapshot::metadata(value, &mut audit)?;
+    if let Some(threads) = value.get("threads") {
+        audit["threads"] = crate::threads::validate(threads)?;
+        crate::threads::verify(&audit, &crate::snapshot::identity(&audit)?)?;
     }
     Ok(audit)
 }

@@ -20,7 +20,7 @@ test("an independent review starts clean and sends back only the decision record
   assert.equal(clean.files[0].source, audit.files[0].source);
   assert.equal(clean.files[0].note, "");
   const record = reviewRecord(clean);
-  assert.deepEqual(Object.keys(record).sort(), ["files", "network", "reviewer", "revision", "schemaVersion", "updatedAt"]);
+  assert.deepEqual(Object.keys(record).sort(), ["files", "network", "reviewer", "revision", "schemaVersion", "snapshot", "updatedAt"]);
   assert.deepEqual(record.files[0], {
     path: audit.files[0].path,
     sha256: createHash("sha256").update(audit.files[0].source).digest("hex"),

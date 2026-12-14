@@ -3,7 +3,7 @@
 self.onmessage = async event => {
   try {
     const { run } = await import("./engine.js");
-    const result = event.data.action === "sarif"
+    const result = event.data.action === "diff" ? run("diff",event.data.value) : event.data.action === "sarif"
       ? run("sarif", event.data.value)
       : run("verify", new Date().toISOString());
     self.postMessage({ result });

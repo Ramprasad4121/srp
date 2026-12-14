@@ -1,0 +1,32 @@
+.cycle { padding:16px 0; border-block:1px solid var(--line); margin-top:22px; font-size:14px }
+.cycle b { color: #875014 }
+.cycle small,.changes small { display:block; color:var(--muted); font: 12px/1.65 var(--mono); margin-top:4px; overflow-wrap:anywhere }
+.cycle .actions .btn {min-height:36px;padding:7px 12px}
+dialog:has(.changes){width:min(680px,96%)}
+.changes { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.changes details p {font:12px/1.8 var(--mono);margin-top:8px}
+.change-row:not([hidden]) { display:flex; gap:12px; align-items:center; justify-content:space-between; border-top:1px solid var(--line); padding:10px 0 }
+.change-row [data-jump] { display:block; text-align:left; font-weight:600; min-width:0; overflow-wrap:anywhere }
+.change-row button:hover {color:var(--signal-dark)}
+.change-row .text {flex-shrink:0}
+.paths button span {min-width:0;overflow-wrap:anywhere}
+.paths button em {color:var(--signal-dark);font-size:11px;margin-left:auto;font-style:normal}
+dialog:has(.line-diff) {width:min(1300px,96%)}
+.diff-lines {margin-top:16px;background:var(--paper);max-height:60vh;overflow:auto;border:1px solid var(--line);position:relative}
+.diff-lines.split {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.diff-lines div {display:flex; align-items:flex-start;padding:1px 4px;gap:8px;min-height:22px;color:var(--fg)}
+.diff-lines i,.diff-lines code {font:13px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.diff-lines i {color:var(--muted);text-align:right;width:4ch;flex-shrink:0;user-select:none}
+.diff-lines.split div:nth-child(even){border-left:1px solid var(--line)}
+.diff-lines .minus {background:#ffe8e5}
+.diff-lines .plus {background:#dcf6ea}
+.line-diff {min-width:0}
+.source .gutter button {display:block; width:100%; color:var(--signal-dark); font:inherit;text-align:right; padding:0 2px}
+.source .gutter button:hover {background:#dae2ff}
+.gutter {flex-shrink:0}
+.meta code {overflow-wrap:anywhere}
+@media(max-width:540px) {
+  .hero .actions .btn:nth-child(2) {grid-column:1/-1;grid-row:2}
+  .change-row {flex-wrap:wrap}
+  .diff-lines code,.diff-lines i { font-size:12px }
+}

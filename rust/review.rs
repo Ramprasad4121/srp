@@ -60,7 +60,11 @@ pub fn independent(audit: &Value, reviewer: &Value, date: &Value) -> Result<Valu
     copy["reviewer"] = json!(name);
     copy["updatedAt"] = date.clone();
     copy["receipt"] = Value::Null;
+    for key in ["threads", "prior"] {
+        copy.as_object_mut().unwrap().remove(key);
+    }
     for file in copy["files"].as_array_mut().context("Missing sources")? {
+        file.as_object_mut().unwrap().remove("inherited");
         file["reviewed"] = json!(false);
         file["note"] = json!("");
     }
@@ -79,7 +83,7 @@ pub fn record(audit: &Value) -> Result<Value> {
         }));
     }
     Ok(json!({
-        "schemaVersion":"srp.review-record/v1", "revision":audit["revision"],
+        "schemaVersion":"srp.review-record/v2","snapshot":crate::snapshot::identity(&audit)?, "revision":audit["revision"],
         "network": audit["network"], "reviewer":audit["reviewer"],
         "updatedAt":audit["updatedAt"],"files":entries
     }))
@@ -87,8 +91,9 @@ pub fn record(audit: &Value) -> Result<Value> {
 
 pub fn compare(audit: &Value, incoming: &Value) -> Result<Value> {
     let expected = record(audit)?;
+    let legacy = incoming["schemaVersion"] == "srp.review-record/v1";
     ensure!(
-        incoming["schemaVersion"] == "srp.review-record/v1",
+        legacy || incoming["schemaVersion"] == "srp.review-record/v2",
         "Choose an SRP review record"
     );
     let mut paths = BTreeMap::new();
@@ -124,7 +129,9 @@ pub fn compare(audit: &Value, incoming: &Value) -> Result<Value> {
     }
     let same_revision = incoming["revision"] == expected["revision"];
     let same_network = incoming["network"] == expected["network"];
-    let matches = same_revision
+    let same_snapshot = !legacy && incoming["snapshot"] == expected["snapshot"];
+    let matches = same_snapshot
+        && same_revision
         && same_network
         && changed.is_empty()
         && missing.is_empty()
@@ -132,7 +139,7 @@ pub fn compare(audit: &Value, incoming: &Value) -> Result<Value> {
     Ok(json!({
         "matches":matches, "complete":matches && unread.is_empty(),
         "reviewer":incoming["reviewer"].as_str().unwrap_or("Unspecified"),
-        "sameRevision":same_revision, "sameNetwork":same_network,
+        "sameSnapshot":same_snapshot,"legacy":legacy,"sameRevision":same_revision, "sameNetwork":same_network,
         "changed":changed, "missing":missing, "extra":paths.into_keys().collect::<Vec<_>>(),
         "unread":unread
     }))
