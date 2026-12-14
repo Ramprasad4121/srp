@@ -234,6 +234,26 @@ pub fn validate_audit(value: &Value) -> Result<Value> {
         audit["threads"] = crate::threads::validate(threads)?;
         crate::threads::verify(&audit, &crate::snapshot::identity(&audit)?)?;
     }
+    if let Some(record) = value.get("returned").filter(|v| !v.is_null()) {
+        // Compare only after normalizing the current review. Never store
+        // unrecognized data from the incoming file.
+        let result = crate::review::compare(&audit, record)?;
+        ensure!(
+            result["matches"] == true,
+            "The returned record belongs to a different snapshot."
+        );
+        let reader = text(&result["reviewer"], "Reviewer", 100, true)?;
+        let mut normalized = crate::review::record(&audit)?;
+        normalized["reviewer"] = json!(reader);
+        normalized["updatedAt"] = json!(timestamp(&record["updatedAt"], "Record date")?);
+        let unread = result["unread"]
+            .as_array()
+            .context("Missing record decisions")?;
+        for file in normalized["files"].as_array_mut().unwrap() {
+            file["reviewed"] = json!(!unread.contains(&file["path"]));
+        }
+        audit["returned"] = normalized;
+    }
     Ok(audit)
 }
 
@@ -285,6 +305,64 @@ pub fn markdown(value: &Value) -> Result<String> {
         "- Coverage: {count} of {} files marked reviewed",
         files.len()
     )?;
+    writeln!(
+        out,
+        "- Snapshot SHA-256: {}",
+        crate::snapshot::identity(&audit)?
+    )?;
+    let inherited = files
+        .iter()
+        .filter(|f| f.get("inherited").is_some())
+        .count();
+    writeln!(
+        out,
+        "- Reviewed here: {}. Inherited: {inherited}.",
+        count - inherited
+    )?;
+    let removed = audit["prior"]["removed"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|v| v["acknowledged"] == false)
+        .count();
+    let questions = audit["threads"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|t| t["status"] != "confirmed")
+        .count();
+    writeln!(
+        out,
+        "- Unresolved questions: {questions}. Unacknowledged removals: {removed}."
+    )?;
+    if let Some(record) = audit.get("returned") {
+        let total = record["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v["reviewed"] == true)
+            .count();
+        writeln!(
+            out,
+            "- Returned record (self-reported): {} marked {total} files reviewed.",
+            inline(label(&record["reviewer"]))
+        )?;
+    }
+    if let Some(origin) = audit.get("origin") {
+        writeln!(
+            out,
+            "- Repository: {} PR #{}. Root: {}. Excluded paths: {}.",
+            inline(label(&origin["repository"])),
+            origin["pr"],
+            inline(
+                origin["root"]
+                    .as_str()
+                    .filter(|x| !x.is_empty())
+                    .unwrap_or("/")
+            ),
+            origin["excluded"]
+        )?;
+    }
     writeln!(out, "\n## Files and reviewer notes")?;
     for file in files {
         let mark = if file["reviewed"] == true { "x" } else { " " };
