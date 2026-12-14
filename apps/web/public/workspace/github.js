@@ -68,7 +68,7 @@ async function tree(repository, commit, signal) {
     else if (item.mode === "120000") reason = "Symbolic link";
     else if (item.type !== "blob" || !["100644", "100755"].includes(item.mode)) reason = "Unsupported file mode";
     else if (!supported.some(ext => path.toLowerCase().endsWith(ext))) reason = "Unsupported extension";
-    else if (path.length > 4096 || /[\x00-\x1f\x7f:\\]/.test(path)) reason = "Unsupported path";
+    else if (path.length > 4096 || /[:\\]/.test(path) || Array.from(path).some(c=>c.charCodeAt(0)<32 || c.charCodeAt(0)===127)) reason = "Unsupported path";
     else if (!sha.test(item.sha) || !Number.isSafeInteger(item.size) || item.size < 0)
       throw new Error("Missing size or blob ID for " + path + ".");
     files.push({ path, size: item.size, sha: item.sha, reason });

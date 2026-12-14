@@ -1,3 +1,6 @@
+import { HISTORY, MAX_IMPORT, historyOf, encodeHistory, restoreHistory, noteDraft, clearDrafts } from "./history.js";
+import { openSpec } from "./spec.js";
+import { openReport } from "./report.js";
 import { openGithub } from "./github.js";
 import { openThreads } from "./threads.js";
 import { snapshotId, advance, openChanges, showDiff } from "./cycle.js";
@@ -138,7 +141,9 @@ function renderFile() {
     questions({start:line,end:line});
   };
   $("#note").value = current.files[fileIndex].note;
+  const persist = examples ? () => {} : noteDraft(current,fileIndex,$("#note"),()=>$("#note").oninput());
   $("#note").oninput = () => {
+    persist();
     $("#note-status").textContent = dirty() ? "Unsaved" : "";
     $('[data-action="note"]').disabled = !dirty();
   };
@@ -163,6 +168,7 @@ async function update(changes, move = false) {
   try {
     const next = { ...audit, ...changes, updatedAt: new Date().toISOString() };
     const result = examples ? next : await saveAudit(db, next);
+    if (!result.spec) delete audit.spec;
     Object.assign(audit, result);
     if (move) fileIndex = nextUnread();
     renderFile();
@@ -185,7 +191,9 @@ async function saveFile(toggle) {
   const file = files[fileIndex];
   const markReviewed = toggle && !file.reviewed;
   files[fileIndex] = { ...file, note: $("#note").value, reviewed: toggle ? !file.reviewed : file.reviewed };
+  const edited=fileIndex;
   await update({ files }, markReviewed);
+  clearDrafts(current,edited);
   notify(toggle ? (markReviewed ? "File marked reviewed" : "File reopened") : "Note saved");
 }
 
@@ -249,14 +257,22 @@ function openJson(kind) {
   const importing = kind === "import";
   const attaching = kind === "attach";
   const title = importing ? "Import audit" : attaching ? "Attach receipt" : "Open receipt";
-  modal(title, `<p>${importing ? "Choose a review JSON exported by SRP. Importing creates a separate local copy."
+  modal(title, `<p>${importing ? "Choose Full JSON or a history backup. Each imported snapshot becomes a separate local copy."
     : "Choose a verification.json file from the SRP harness. Its scope and assumptions travel with it."}</p>
     <label>JSON file<input type="file" id="json" required accept=".json,application/json"></label>`, title, async () => {
     const file = $("#json").files[0];
-    if (file.size > (importing ? 96 : 2) * 1024 * 1024) throw new Error("File exceeds the JSON size limit.");
+    if (file.size > (importing ? MAX_IMPORT : 2 * 1024 * 1024)) throw new Error("File exceeds the JSON size limit.");
     const input = $("#json");
     const data = JSON.parse(await file.text());
     if (target !== current || !dialog.open || !input.isConnected) return;
+    if (importing && data?.schemaVersion===HISTORY) {
+      if (!db) throw new Error("Enable browser storage before importing.");
+      const records=await restoreHistory(db,data);
+      audits.unshift(...records);
+      setSpace(false);
+      go("#/audit/"+records[0].id);
+      return;
+    }
     if (importing) return create(data);
     const receipt = validateReceipt(data);
     if (attaching) {
@@ -274,6 +290,8 @@ function showReceipt() {
   const receipt = current.receipt;
   modal("Verification", `${receipt ? receiptView(receipt)
     : '<p>Run the reference checks in this browser or attach a saved receipt. These checks are separate from your file review.</p>'}
+    <div>${actions([["spec","Accounting models","layers","primary"]])}
+    ${current.spec ? `<p>${escape(current.spec.title)} · ${current.spec.status} · ${current.spec.cases} model cases</p>` : "<p>Specify fee or vesting rules and attach the result to this snapshot.</p>"}</div>
     <a class="text" href="#/verification">Open verification</a>
     <div class="actions">
     ${latestRun && receipt?.generatedAt !== latestRun.generatedAt ?
@@ -293,7 +311,8 @@ function downloadText(data, filename, type = "application/json") {
 function download(extension) {
   const audit = validateAudit({...current,schemaVersion:"srp.review/v2"});
   const markdown = extension === "md";
-  const data = markdown ? auditMarkdown(audit) : JSON.stringify(audit, null, 2);
+  const data = markdown ? auditMarkdown(audit) : JSON.stringify(audit);
+  if (!markdown && new Blob([data]).size > MAX_IMPORT) throw new Error("Export exceeds the 96 MiB import limit.");
   const name = (audit.name.replace(/[^\p{L}0-9_-]+/gu, "-") || "review") + "-" + (audit.revision || "local");
   downloadText(data, name + "." + extension, markdown ? "text/markdown" : "application/json");
   dialog.close();
@@ -322,6 +341,7 @@ function handoff() {
       ["draft","Draft handoff","file"],
       ["json","Full JSON with source","download"]
     ])}</div>
+    ${current.returned ? `<small>Saved return from ${escape(current.returned.reviewer)} · ${current.returned.files.filter(f=>f.reviewed).length} of ${current.files.length} reviewed. Names are self-reported.</small>` : ""}
     <p>The return record contains paths, content digests, network, revision, reviewer and file decisions. It excludes source and notes.</p>
     <div class="handoff-actions">${actions([
       ["record","Download review record","download"],
@@ -346,8 +366,13 @@ function checkReturned() {
       const input = $("#returned");
       const file = input.files[0];
       if (file.size > 8 * 1024 * 1024) throw new Error("Record exceeds 8 MiB.");
-      const result = compareRecord(original, JSON.parse(await file.text()));
-      if (dialog.open && input.isConnected) modal("Review comparison", recordResult(result));
+      const returned = JSON.parse(await file.text());
+      const result = compareRecord(original, returned);
+      if (!dialog.open || !input.isConnected || current !== original) return;
+      modal("Review comparison", recordResult(result) +
+        (result.matches ? "<p>Save this record separately from your marks for the review report.</p>" : ""),
+        result.matches ? (original.returned ? "Replace saved record" : "Save record") : null,
+        () => update({returned}));
     });
 }
 
@@ -466,16 +491,26 @@ const commands = {
         await saveAudit(db, current, true);
         audits = audits.filter(item => item.id !== current.id);
       }
+      clearDrafts(current);
       go("#/audits");
     }),
+  history: () => {
+    const rows=historyOf(current,audits);
+    modal("Back up history",`<p>Include ${rows.length} linked local snapshots through this revision. The file contains source, decisions, discussions, notes and evidence. Only linked revisions available in this browser are included.</p>
+    ${rows[0].prior ? "<p>Earlier history is missing. This backup starts at the earliest available revision.</p>" : ""}
+    <ol>${rows.map(row=>`<li>${escape(row.revision || row.name)} · ${row.files.length} files</li>`).join("")}</ol>`,
+    "Download history",()=>downloadText(encodeHistory(rows),"srp-history.json"));
+  },
   export: () => modal("Export audit", `<p>Markdown includes notes, review status and evidence. JSON also includes source files, questions and any PR baseline for continuing a review.</p>
-    <div class="actions">${actions([["markdown","Markdown report","download"],["json","Full JSON","download"]])}</div>`),
+    <div class="actions">${actions([["report","Preview HTML / PDF","file","primary"],["markdown","Markdown report","download"],["json","Full JSON","download"],["history","Back up history","download"]])}</div>`),
+  report: () => openReport(current,modal,dialog,downloadText),
   markdown: () => download("md"),
   json: () => download("json"),
   compare: () => {
     const file = current.files[fileIndex];
     diff(file.path,previousFile().source,file.source);
   },
+  spec: () => openSpec(current ? {dialog, audit:current, snapshot:snapshotId(current), save:spec=>update({spec})} : {dialog}),
   attach: showReceipt,
   load: () => openJson("attach"),
   detach: () => modal("Remove receipt?", "<p>This removes the verification record from this audit.</p>", "Remove", () => update({ receipt: null })),
