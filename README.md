@@ -6,13 +6,13 @@ Security Reasoning Protocol (SRP) is the R12 Labs browser workspace for smart co
 
 ## Start a review
 
-Open [SRP on R12 Labs](https://r12labs.xyz/srp) and choose **Open workspace → New audit**. Select a source folder, enter the commit if known and save decisions beside each file. Use **New revision** after each change. SRP reopens changed files and keeps the original snapshot.
+Open [SRP on R12 Labs](https://r12labs.xyz/srp) and choose **Open workspace**. Start with a folder or import a public GitHub pull request. Record decisions, ask questions on specific lines and compare revisions. SRP reopens changed files and keeps the original snapshot.
 
-- **Verification** runs two finite reference models or counts an existing SARIF report locally. The results describe the models and inputs listed in the receipt.
-- **Handoff** creates an independent copy and compares returned review records against the exact files. You can draft a handoff with your own model and key after previewing the text.
-- **Export** saves Markdown with notes or a full JSON backup including source. Reviews stay in this browser until you choose to share them.
+- **Handoff** creates an independent copy. Compare the returned decisions against your snapshot and save a matching record alongside your review. [Model drafting](docs/providers.md) is optional.
+- **Verification** runs reference checks and reads existing SARIF reports locally. [Accounting models](docs/specifications.md) test fee or vesting rules over a declared range and produce replayable receipts. These checks cannot certify a contract.
+- **Export** creates a printable report, a single backup or a linked history. Save a backup before changing browsers or clearing site data.
 
-See the [workspace guide](docs/workspace.md) for the complete workflow, privacy details, and the distinction between browser checks and the [CI proof](docs/verification.md).
+See the [workspace guide](docs/workspace.md) for privacy and recovery, [continuous review](docs/continuous.md) for the PR workflow and [CI verification](docs/verification.md) for the symbolic proof. The 1.0 release candidate is subject to [release qualification](docs/release-qualification.md) and the [pilot study](docs/research-log.md).
 
 ## Additional repository tools
 
