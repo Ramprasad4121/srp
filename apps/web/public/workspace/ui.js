@@ -142,6 +142,10 @@ export function verification(receipt, running, origin, returnTo) {
     ${running ? '<p class="running" role="status">Checking fee rounding and SARIF counts…</p>' : ""}
     ${receipt && !running ? `<p role="status">${origin}</p>` + receiptView(receipt) +
       (origin === "Example receipt" ? "" : '<div class="actions">' + actions([["receipt", "Download receipt", "download"]]) + '</div>') : ""}
+    <section class="panel"><h2>Accounting models</h2>
+      <p>Define fee or vesting rules and check up to 50,000 cases locally. Open this tool from an audit’s Verification menu to link the result to that snapshot.</p>
+      ${actions([["spec","Accounting models","layers"]])}
+    </section>
     <section class="panel"><h2>What gets checked</h2>
       <h3>Fee rounding</h3><p>For each of 10,000 possible remainders and every rate from 0 to 10,000 basis points, check that both shares stay in bounds and add up to the remainder. The full amount and token transfers are outside this model.</p>
       <h3>SARIF policy</h3><p>Compare active, suppressed and blocking counts against a reference policy for 3,150,001 report cases.</p>

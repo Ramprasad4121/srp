@@ -234,6 +234,14 @@ pub fn validate_audit(value: &Value) -> Result<Value> {
         audit["threads"] = crate::threads::validate(threads)?;
         crate::threads::verify(&audit, &crate::snapshot::identity(&audit)?)?;
     }
+    if !value["spec"].is_null() {
+        let receipt = crate::spec::validate(&value["spec"])?;
+        ensure!(
+            receipt["snapshot"] == crate::snapshot::identity(&audit)?,
+            "Accounting receipt belongs to another snapshot."
+        );
+        audit["spec"] = receipt;
+    }
     if let Some(record) = value.get("returned").filter(|v| !v.is_null()) {
         // Compare only after normalizing the current review. Never store
         // unrecognized data from the incoming file.
@@ -373,6 +381,24 @@ pub fn markdown(value: &Value) -> Result<String> {
                 writeln!(out, "  > {}", inline(line))?;
             }
         }
+    }
+    if let Some(spec) = audit.get("spec") {
+        writeln!(out, "\n## Bounded accounting model\n")?;
+        writeln!(
+            out,
+            "{} · {} over {} cases. Results cover only the declared model.",
+            label(&spec["title"]),
+            label(&spec["status"]),
+            spec["cases"]
+        )?;
+        writeln!(
+            out,
+            "\n{}\n\n{}\n\nModel digest: {}",
+            inline(label(&spec["assumptions"])),
+            inline(label(&spec["detail"])),
+            label(&spec["digest"])
+        )?;
+        writeln!(out, "\nInputs: `{}`", spec["input"])?;
     }
     writeln!(out, "\n## Verification receipt\n")?;
     let receipt = &audit["receipt"];

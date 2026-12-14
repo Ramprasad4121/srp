@@ -48,6 +48,11 @@ export function reportHtml(input,{notes=false,discussion=false}={}) {
     ${notes ? `<h2>Reviewer notes</h2>${files.filter(f=>f.note).map(f=>`<article><strong>${e(f.path)}</strong><div class="note">${e(f.note)}</div></article>`).join("")}`:""}
     ${discussion ? `<h2>Questions and decisions</h2>${threads.map(t=>`<article><p><strong>${e(t.path)} · Lines ${t.start}–${t.end} · ${e(t.placement)}</strong></p><p>${e(t.author)} · ${e(t.question)} · ${e(t.status)}</p>
       ${t.history.filter(h=>h.kind!=="revision").map(h=>`<p>${e(h.author)} · ${e(h.kind)} · ${e(h.text || h.at)}</p>`).join("")}</article>`).join("")}`:""}
+    <h2>Accounting model</h2>
+    ${audit.spec ? `<p><strong>${e(audit.spec.title)} · ${audit.spec.status} · ${audit.spec.cases} declared cases</strong></p>
+      <p>${e(audit.spec.assumptions)}</p><p>${e(audit.spec.detail)}</p>
+      <code>Inputs · ${e(JSON.stringify(audit.spec.input))}<br>Model SHA-256 · ${audit.spec.digest}</code>
+      <p>The selected mathematical model is linked to this snapshot. The run does not execute the reviewed code.</p>` : "<p>No accounting receipt attached.</p>"}
     <h2>Reference checks</h2>${receipt ? receipt.checks.map(c=>`<article><p><strong>${e(c.title)} · ${c.status}</strong></p><p>${e(c.scope)}</p><p>${c.assumptions.map(e).join(" ")}</p><code>${c.digest}</code></article>`).join("") : "<p>No reference receipt attached.</p>"}
     <h2>Limits</h2><p>Review decisions and names are self-reported. A matching record confirms correspondence to the selected snapshot only. Reference checks cover their stated inputs. This report cannot establish contract correctness.</p>
     <small>Saved ${e(audit.updatedAt)} · Notes ${notes?"included":"omitted"} · Discussion text ${discussion?"included":"omitted"}</small></body></html>`;

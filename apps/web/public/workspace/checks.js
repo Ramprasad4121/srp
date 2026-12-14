@@ -3,9 +3,9 @@
 self.onmessage = async event => {
   try {
     const { run } = await import("./engine.js");
-    const result = event.data.action === "diff" ? run("diff",event.data.value) : event.data.action === "sarif"
-      ? run("sarif", event.data.value)
-      : run("verify", new Date().toISOString());
+    const { action, value } = event.data;
+    if (!["diff", "spec", "sarif", "verify"].includes(action)) throw new Error("Unknown check.");
+    const result = run(action, action === "verify" ? new Date().toISOString() : value);
     self.postMessage({ result });
   } catch (error) {
     self.postMessage({ error: error.message });
