@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import { run } from "../../web/public/workspace/engine.js";
-import { compareRecord, reviewRecord, independentReview, validateAudit } from "../../web/public/workspace/records.js";
+import { compareRecord, reviewRecord, independentReview, unchangedPull, validateAudit } from "../../web/public/workspace/records.js";
 
 const audit = {
   schemaVersion:"srp.review/v2", name:"Units", network:"Base", revision:"123abcd", build:"stable",
@@ -42,6 +42,47 @@ test("GitHub scope is pinned, normalized and distinct from user-supplied labels"
   assert.throws(()=>digest({...gh,revision:"d".repeat(40)}),/disagree/);
   assert.throws(()=>digest({...gh,origin:{...origin,root:"src"}}),/scope/);
   assert.deepEqual(validateAudit(gh).origin,origin);
+});
+
+function pullReview() {
+  const revision = "a".repeat(40);
+  const origin = {repository:"a/b", headRepository:"a/b", pr:42, root:"", excluded:1,
+    head:revision, base:"b".repeat(40), mergeBase:"c".repeat(40)};
+  const files = audit.files.map(file => ({...file, path:"src/"+file.path}));
+  const baseFiles = ["", "// café\r\n"].map((source,i) => ({...files[i], source, reviewed:false, note:""}));
+  return {...audit, files, revision, origin, baseFiles};
+}
+
+test("an unchanged GitHub refresh ignores decisions, timestamps and file order", () => {
+  const stored = pullReview();
+  const original = structuredClone(stored);
+  const fresh = {...stored, updatedAt:"2026-12-14T00:00:00.000Z",
+    files:stored.files.map(file => ({...file, reviewed:false, note:""})).reverse(),
+    baseFiles:stored.baseFiles.slice().reverse()};
+  assert.equal(unchangedPull(stored, fresh), true);
+  assert.equal(unchangedPull({...stored, baseFiles:[]}, {...fresh, baseFiles:[]}), true);
+  assert.deepEqual(stored, original);
+  assert.equal(unchangedPull(undefined, fresh), false);
+  assert.equal(unchangedPull(audit, audit), false);
+});
+
+test("GitHub refresh preserves changes to identity, label and comparison sources", () => {
+  const stored = pullReview();
+  const {origin, baseFiles, files} = stored;
+  const [empty, text] = baseFiles;
+  for (const change of [
+    {name:"Renamed"}, {network:"Ethereum"}, {build:"other"},
+    {files:[{...files[0], source:"// changed"}, ...files.slice(1)]},
+    {baseFiles:undefined}, {baseFiles:[empty]}, {baseFiles:[{...empty, path:"src/other.sol"}, text]},
+    {baseFiles:[empty, {...text, source:"// café\n"}]},
+    {origin:{...origin, pr:43}}, {origin:{...origin, root:"src"}},
+    {origin:{...origin, excluded:2}}, {origin:{...origin, base:"d".repeat(40)}},
+    {origin:{...origin, mergeBase:"e".repeat(40)}},
+    {origin:{...origin, head:"f".repeat(40)}, revision:"f".repeat(40)}
+  ]) assert.equal(unchangedPull(stored, {...stored, ...change}), false);
+  assert.equal(unchangedPull({...stored, baseFiles:undefined}, {...stored, baseFiles:[]}), false);
+  assert.throws(() => unchangedPull(stored, {...stored, baseFiles:[empty, empty]}), /Duplicate/);
+  assert.throws(() => unchangedPull(stored, {...stored, revision:"e".repeat(40)}), /disagree/);
 });
 
 test("portable questions require reviewer confirmation and reopen on change",()=>{

@@ -65,6 +65,11 @@ test("preview inventories both pinned trees and only imports the selected root a
   assert.equal(calls.length, 4);
   assert.ok(calls.every(target => target.startsWith("https://api.github.com/")));
   assert.deepEqual(preview.roots, ["", "src", "src2"]);
+  assert.deepEqual(preview.labels, {
+    "": "Entire repository · 3 files · 2 in base",
+    src: "src · 2 files",
+    src2: "src2 · 1 file · 0 in base"
+  });
   const chosen = scopePull(preview, "src");
   assert.equal(chosen.head.files.length, 2);
   assert.deepEqual(chosen.head.omitted.map(item => item.reason).sort(),
@@ -116,6 +121,43 @@ test("scope limits apply before fetching source and permit an empty merge base",
   const crowded = Array.from({ length: 301 }, (_, i) => entry("src/Item" + i + ".rs"));
   await assert.rejects(loadPull({ ...preview, baseFiles: crowded }, "src"), /300/);
   assert.ok(!calls.some(path => path.startsWith(raw)));
+});
+
+test("folder choices reflect both trees, exact limits and nested paths without extra fetches", async t => {
+  const { routes, calls } = github(t);
+  const max = 4 * 1024 * 1024;
+  const numbered = (path: string, count: number) =>
+    Array.from({ length: count }, (_, i) => entry(path + "/" + i + ".sol"));
+  const atLimit = { ...entry("lib/math/One.sol"), size: max };
+  const tooLarge = { ...entry("lib/math2/Two.sol"), size: max + 1 };
+  const files = [
+    entry("Top.sol"), atLimit, tooLarge, entry("src/One.sol"),
+    ...numbered("good", 300), ...numbered("large", 301),
+    entry("docs/Guide.txt"), { ...entry("lib/math/Link.sol"), mode: "120000" }
+  ];
+  const previous = [
+    entry("deleted/Old.sol"), { ...atLimit, size: max + 1 },
+    ...numbered("src", 301), ...numbered("good", 300)
+  ];
+  routes.set(treeUrl, () => Response.json({ truncated: false, tree: files }));
+  routes.set(api + "/git/trees/" + mergeBase + "?recursive=1",
+    () => Response.json({ truncated: false, tree: previous }));
+  const preview = await previewPull(url);
+  assert.equal(calls.length, 4);
+  assert.deepEqual(preview.roots, ["", "good", "large", "lib", "lib/math", "lib/math2", "src"]);
+  assert.equal(preview.labels[""], "Entire repository · 605 files · 603 in base · Over limit");
+  assert.equal(preview.labels.src, "src · 1 file · 301 in base · Over limit");
+  assert.equal(preview.labels["lib"], "lib · 2 files · 1 in base · Over limit");
+  assert.equal(preview.labels["lib/math"], "lib/math · 1 file · Over limit");
+  assert.equal(preview.labels["lib/math2"], "lib/math2 · 1 file · 0 in base · Over limit");
+  assert.equal(preview.labels.good, "good · 300 files");
+  for (const path of preview.roots) {
+    assert.equal(preview.labels[path].includes("Over limit"), !!scopePull(preview, path).error, path);
+  }
+  routes.set(treeUrl, () => Response.json({ truncated: false, tree: [atLimit] }));
+  routes.set(api + "/git/trees/" + mergeBase + "?recursive=1",
+    () => Response.json({ truncated: false, tree: [atLimit] }));
+  assert.equal((await previewPull(url)).labels["lib/math"], "lib/math · 1 file");
 });
 
 test("a late change to either commit prevents a stale save", async t => {

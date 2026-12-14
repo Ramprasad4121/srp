@@ -6,7 +6,7 @@ import { openThreads } from "./threads.js";
 import { snapshotId, advance, openChanges, showDiff } from "./cycle.js";
 import { openDraft } from "./draft.js";
 import { sampleAudits } from "./examples.js";
-import { validateAudit, validateReceipt, auditMarkdown, reviewRecord, compareRecord, independentReview } from "./records.js";
+import { validateAudit, validateReceipt, auditMarkdown, reviewRecord, compareRecord, independentReview, unchangedPull } from "./records.js";
 import { openWorkspace, allAudits, saveAudit, readSources, prepareRevision } from "./reviews.js";
 import { review, sourceForm, citationForm, comparison } from "./editor.js";
 import { $, escape, actions, refs, hosted, recordResult, toolbar, heading, listing, filterForm, receiptView, verification, resources } from "./ui.js";
@@ -200,6 +200,10 @@ async function saveFile(toggle) {
 async function createRevision(previous, input) {
   const audit={...input, schemaVersion:"srp.review/v2", updatedAt:new Date().toISOString(), receipt:null};
   if (previous?.reviewer) audit.reviewer=previous.reviewer;
+  if (unchangedPull(previous, audit)) {
+    notify("Pull request is up to date. No new revision created.");
+    return;
+  }
   await create(previous ? advance(previous,audit) : audit,examples ? undefined : previous?.id);
 }
 
