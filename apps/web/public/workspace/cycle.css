@@ -26,7 +26,6 @@ dialog:has(.line-diff) {width:min(1300px,96%)}
 .gutter {flex-shrink:0}
 .meta code {overflow-wrap:anywhere}
 @media(max-width:540px) {
-  .hero .actions .btn:nth-child(2) {grid-column:1/-1;grid-row:2}
   .change-row {flex-wrap:wrap}
   .diff-lines code,.diff-lines i { font-size:12px }
 }

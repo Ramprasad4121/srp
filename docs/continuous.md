@@ -14,4 +14,4 @@ Use **Share questions** to export an explicit selection. The discussion file inc
 
 ## Storage transition
 
-The browser copies previous reviews into a separate IndexedDB database once. The previous database remains intact. Close older tabs before editing. Older clients cannot edit the new format. Export **Full JSON** for each snapshot you want to keep and test importing your backup before clearing site data. A backup includes source and the GitHub comparison baseline when applicable. Separate previous reviews stay in the original browser. Imports always create copies.
+The browser copies previous reviews into a separate IndexedDB database once. The previous database remains intact. Close older tabs before editing. Older clients cannot edit the new format. Export **Full JSON** for each snapshot you want to keep and test importing your backup before clearing site data. A backup includes source and the GitHub comparison baseline when applicable. Use **Export → Back up history** to include available linked revisions. See [reports and backups](workspace.md#reports-and-backups) for limits and restore instructions. Imports always create copies.
