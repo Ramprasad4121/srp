@@ -81,7 +81,8 @@ node --test scripts/test-publish-workspace.mjs
 out=$(mktemp -d)
 node scripts/export-workspace.mjs "$out/public"
 node scripts/package-workspace.mjs "$out/public" "$out/channel" "$(git rev-parse HEAD)"
-scripts/smoke-workspace.sh "$out/public"
+npm ci --ignore-scripts
+node scripts/smoke-workspace.mjs "$out/public"
 ```
 
 Commit the rebuilt binary with the source. CI rebuilds it and rejects any difference. Check the [served release digest](release-qualification.md#build-and-test-the-actual-package) after publication. The export includes the workspace and licenses and omits the separate API console.

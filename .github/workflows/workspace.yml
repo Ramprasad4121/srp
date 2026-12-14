@@ -40,7 +40,8 @@ jobs:
         run: |
           digest=$(node scripts/package-workspace.mjs "$RUNNER_TEMP/srp-workspace" "$RUNNER_TEMP/channel" "$GITHUB_SHA")
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
-      - run: scripts/smoke-workspace.sh "$RUNNER_TEMP/srp-workspace"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/smoke-workspace.mjs "$RUNNER_TEMP/srp-workspace"
 
   publish:
     needs: rust
