@@ -6,7 +6,7 @@ Use this checklist to decide whether a **specific pair of commits** is ready for
 
 The 1.0 candidate targets current desktop Chromium with JavaScript, WebAssembly, Web Workers and IndexedDB enabled. Narrow layouts are tested in Chromium. Firefox, WebKit, Safari and physical mobile devices are pending qualification. Hosted model access depends on provider and browser settings. The local review, report and model workflows require no account.
 
-This candidate reads v1 and v2 review files and v1 history files. Keep the original backup when transferring from an earlier release. Future schema versions require an updated reader. Roll back by restoring the previous website package as a unit. The older database contains the original reviews, while candidate edits stay in separate storage. Keep a candidate backup before rollback and reopen it in a compatible build.
+This candidate reads v1 and v2 review files and v1 history files. Keep the original backup when transferring from an earlier release. Future schema versions require an updated reader. Roll back by merging an SRP PR that restores the previous workspace source and binary together. The older database contains the original reviews, while candidate edits stay in separate storage. Keep a candidate backup before rollback and reopen it in a compatible build.
 
 Report reproducible problems through [SRP issues](https://github.com/Ramprasad4121/srp/issues) with a synthetic example, the version, browser, expected result and actual result. Never attach keys, project source, private review exports or client names. Maintainers should prioritize data loss, incorrect carryover and unintended sharing before feature work.
 
@@ -19,20 +19,19 @@ Report reproducible problems through [SRP issues](https://github.com/Ramprasad41
 
 ## Build and test the actual package
 
-Use the [workspace build instructions](workspace.md#maintaining-the-website-package). Run native Rust and browser-binary tests on the same revision. Export into an empty temporary directory and compare it to both the website package and the production build. This catches stale files that remain when exporting over an older directory.
-
-From the SRP checkout with the website alongside it, after the website build completes, run the following checks.
+Use the [workspace build instructions](workspace.md#maintaining-the-website-package). Run native Rust and browser-binary tests on the same revision. After publication and cache refresh, verify that a clean checkout of the published commit produces the digest served by R12 Labs.
 
 ```sh
 set -eu
 out=$(mktemp -d)
-node scripts/export-workspace.mjs "$out"
-diff -qr "$out" ../r12labs/public/srp-workspace
-diff -qr "$out" ../r12labs/.vercel/output/static/srp-workspace
-sha256sum "$out/workspace/srp.wasm"
-git rev-parse HEAD
-git -C ../r12labs rev-parse HEAD
+node scripts/export-workspace.mjs "$out/public"
+digest=$(node scripts/package-workspace.mjs "$out/public" "$out/channel" "$(git rev-parse HEAD)")
+sha256sum "$out/public/workspace/srp.wasm"
+curl -fsS -D "$out/headers" -o /dev/null https://r12labs.xyz/srp-workspace/index.html
+tr -d '\r' < "$out/headers" | grep -i "^x-srp-release: $digest$"
 ```
+
+An `X-SRP-Release` value of `bundled` indicates the website fallback. If the digest differs, compare the published commit and digest in [latest.json](https://raw.githubusercontent.com/Ramprasad4121/srp/r12labs-workspace/latest.json) with the intended revision, then check the Browser workspace run and website deployment before signing off.
 
 Run the website's `scripts/srp-qa.mjs` against its local production preview. Record the URL's origin, browser engine and version, viewport, build IDs and results. Use mock provider responses and public or synthetic projects. Never put client data into test artifacts.
 

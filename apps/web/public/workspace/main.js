@@ -515,7 +515,7 @@ const commands = {
   load: () => openJson("attach"),
   detach: () => modal("Remove receipt?", "<p>This removes the verification record from this audit.</p>", "Remove", () => update({ receipt: null })),
   example: async () => {
-    const result = await fetch("workspace/example.json");
+    const result = await fetch(new URL("./example.json", import.meta.url));
     if (!result.ok) throw new Error("Could not load the example receipt.");
     const receipt = validateReceipt(await result.json());
     if (location.hash !== "#/verification" || verificationWorker || dialog.open) return;
