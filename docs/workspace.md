@@ -61,9 +61,15 @@ The upgrade copies older reviews once into new storage. The previous site versio
 
 ## Maintaining the website package
 
-The Rust library in `rust/` owns portable review validation, status, revision comparison, handoff records, Markdown, report counts and reference checks. The web modules in `apps/web/public/workspace/` connect it to browser storage, file pickers, the worker and optional direct provider requests. The website package includes the WebAssembly binary so R12 Labs can build and serve the complete workspace with no separate backend.
+The Rust library in `rust/` owns portable review validation, status, revision comparison, handoff records, Markdown, report counts and reference checks. The web modules in `apps/web/public/workspace/` connect it to browser storage, file pickers, the worker and optional direct provider requests. The website package includes the WebAssembly binary. The R12 Labs website serves one verified package per page load.
 
-To update the release, use Node 24 and rustup on Linux with the two repositories checked out side by side. Run these steps from the SRP repository on your feature branch.
+Every push to SRP `main` runs the **Browser workspace** workflow. The Rust checks, byte-for-byte rebuild, browser tests, publication simulation and Chrome startup test must pass before the workflow publishes. PRs and weekly checks cannot publish. To retry the current tip, run the workflow manually on `main`.
+
+The publish job uses the repository's built-in Actions permission to update only the `r12labs-workspace` branch. It verifies the exact tested digest and skips superseded commits. One fast-forward push adds the public files in `releases/<sha256>.json` and updates `latest.json`. The manifest records the source commit, release digest and previous distinct digest when available. Identical exports reuse a bundle. Keep earlier files available for open tabs. Restrict writes to this branch as tightly as production code and allow the workflow to publish.
+
+With [R12 Labs #9](https://github.com/Ramprasad4121/r12labs/pull/9) deployed, the site reads this channel automatically after caches refresh. Reload the workspace to receive a new release. The website keeps its own bundled fallback. Changes to the company landing page or bundled fallback still require a website PR. If a release needs to be rolled back, restore the previous workspace source and binary via a new SRP PR and merge it. The same checks publish that version again.
+
+To rehearse locally, use Node 24, Chrome and rustup on Linux. Run these steps from the SRP repository on your feature branch.
 
 ```sh
 rustup toolchain install 1.88.0 --profile minimal --component rustfmt,clippy --target wasm32-unknown-unknown
@@ -71,7 +77,11 @@ cargo +1.88.0 test --locked --release
 scripts/build-workspace.sh
 node --test apps/api/test/{records,revisions,web,cycle,draft,github,continuous,report,spec,library,history}.test.ts
 node scripts/measure-workspace.mjs
-node scripts/export-workspace.mjs ../r12labs/public/srp-workspace
+node --test scripts/test-publish-workspace.mjs
+out=$(mktemp -d)
+node scripts/export-workspace.mjs "$out/public"
+node scripts/package-workspace.mjs "$out/public" "$out/channel" "$(git rev-parse HEAD)"
+scripts/smoke-workspace.sh "$out/public"
 ```
 
-Commit the rebuilt binary with the source. CI rebuilds it and rejects any difference. Review the exported directory in the R12 Labs PR alongside its source commit. The export includes the workspace and licenses and omits the separate API console.
+Commit the rebuilt binary with the source. CI rebuilds it and rejects any difference. Check the [served release digest](release-qualification.md#build-and-test-the-actual-package) after publication. The export includes the workspace and licenses and omits the separate API console.

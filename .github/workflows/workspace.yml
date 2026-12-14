@@ -12,10 +12,14 @@ permissions:
 
 jobs:
   rust:
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -30,3 +34,29 @@ jobs:
       - run: node --test apps/api/test/{records,revisions,web,cycle,draft,github,continuous,report,spec,library,history}.test.ts
       - run: node scripts/export-workspace.mjs "$RUNNER_TEMP/srp-workspace"
       - run: node scripts/measure-workspace.mjs
+      - run: node --test scripts/test-publish-workspace.mjs
+      - id: package
+        name: Package the public export
+        run: |
+          digest=$(node scripts/package-workspace.mjs "$RUNNER_TEMP/srp-workspace" "$RUNNER_TEMP/channel" "$GITHUB_SHA")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - run: scripts/smoke-workspace.sh "$RUNNER_TEMP/srp-workspace"
+
+  publish:
+    needs: rust
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Publish the verified release to the R12 Labs workspace channel
+        env:
+          TESTED_DIGEST: ${{ needs.rust.outputs.digest }}
+        run: scripts/publish-workspace.sh
