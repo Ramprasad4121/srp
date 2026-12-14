@@ -1,3 +1,4 @@
+import { openSpec } from "./spec.js";
 import { openReport } from "./report.js";
 import { openGithub } from "./github.js";
 import { openThreads } from "./threads.js";
@@ -275,6 +276,8 @@ function showReceipt() {
   const receipt = current.receipt;
   modal("Verification", `${receipt ? receiptView(receipt)
     : '<p>Run the reference checks in this browser or attach a saved receipt. These checks are separate from your file review.</p>'}
+    <div>${actions([["spec","Accounting models","layers","primary"]])}
+    ${current.spec ? `<p>${escape(current.spec.title)} · ${current.spec.status} · ${current.spec.cases} model cases</p>` : "<p>Specify fee or vesting rules and attach the result to this snapshot.</p>"}</div>
     <a class="text" href="#/verification">Open verification</a>
     <div class="actions">
     ${latestRun && receipt?.generatedAt !== latestRun.generatedAt ?
@@ -484,6 +487,7 @@ const commands = {
     const file = current.files[fileIndex];
     diff(file.path,previousFile().source,file.source);
   },
+  spec: () => openSpec(current ? {dialog, audit:current, snapshot:snapshotId(current), save:spec=>update({spec})} : {dialog}),
   attach: showReceipt,
   load: () => openJson("attach"),
   detach: () => modal("Remove receipt?", "<p>This removes the verification record from this audit.</p>", "Remove", () => update({ receipt: null })),

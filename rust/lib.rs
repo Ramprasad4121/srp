@@ -3,6 +3,7 @@
 mod review;
 mod sarif;
 mod snapshot;
+mod spec;
 mod threads;
 mod validation;
 mod verify;
@@ -21,6 +22,7 @@ fn dispatch(request: &Value) -> Result<Value> {
         Some("diff") => snapshot::diff(value),
         Some("carryThreads") => threads::carry(value),
         Some("discussion") => threads::discussion(value),
+        Some("spec") => spec::evaluate(value),
         Some("audit") => validation::validate_audit(value),
         Some("receipt") => validation::validate_receipt(value),
         Some("markdown") => validation::markdown(value).map(Value::String),
