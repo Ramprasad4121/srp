@@ -1,0 +1,14 @@
+dialog:has(.thread-panel) {width:min(700px,96%)}
+.thread-panel {overflow-wrap:anywhere}
+.thread-panel pre {max-height:230px; overflow:auto; background:var(--paper); border:1px solid var(--line); padding:14px;font:13px/1.7 var(--mono)}
+.thread-panel .thread-text {white-space:pre-wrap; color:var(--fg)}
+.thread-state {font:12px/1.6 var(--mono);padding:2px 7px;background:var(--wash);color:var(--signal-dark)}
+.thread-state[data-state="confirmed"] {color:var(--green);background:#e3f6ef}
+.thread-list button {display:grid;gap:6px;width:100%;border-top:1px solid var(--line);padding:16px 4px;text-align:left;overflow-wrap:anywhere}
+.thread-list button:hover {background:var(--paper)}
+.thread-history {margin:0;padding-left:18px}
+.thread-history li {border-top:1px solid var(--line);padding:12px 0}
+.thread-panel input[type=checkbox] {margin-right:8px}
+.thread-panel details p,.thread-panel details pre {margin-top:10px}
+.thread-panel label:has(input[type=checkbox]) {display:block;padding-block:6px}
+@media(max-width:540px){.thread-panel .actions .btn{padding-inline:10px}}

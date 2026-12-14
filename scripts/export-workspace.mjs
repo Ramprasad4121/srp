@@ -7,7 +7,8 @@ const destination = process.argv[2];
 if (!destination) throw new Error("Expected a destination directory.");
 const source = fileURLToPath(new URL("../apps/web/public/", import.meta.url));
 const publicFiles = [
-  "brand.svg", "geist.woff2", "Geist-LICENSE.txt", "temple.webp", "style.css",
+  "brand.svg", "manrope.woff2", "Manrope-LICENSE.txt", "plex-mono.woff2", "PlexMono-LICENSE.txt",
+  "cycle.js", "cycle.css", "github.js", "github.css", "threads.js", "threads.css", "style.css",
   "draft.css", "draft.js", "main.js", "examples.js", "example.json", "ui.js",
   "records.js", "reviews.js", "editor.js", "icons.js", "engine.js", "checks.js", "srp.wasm"
 ];

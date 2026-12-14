@@ -28,27 +28,67 @@ export function prepareRevision(previous, sources) {
 
 // Serialize same-record edits across tabs. The version belongs to this browser,
 // separately from the optional Git revision supplied by the reviewer.
-export function openWorkspace() {
+function openStore(name) {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("srp.workspace", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("audits", { keyPath: "id" });
-    request.onerror = () => reject(request.error);
+    const request = indexedDB.open(name, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("audits", {keyPath:"id"});
+      if (name === "srp.workspace.2") request.result.createObjectStore("meta");
+    };
     request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error("Close other SRP tabs and reload."));
   });
 }
 
-export async function allAudits(db) {
-  const rows = await new Promise((resolve, reject) => {
-    const query = db.transaction("audits").objectStore("audits").getAll();
-    query.onerror = () => reject(query.error);
-    query.onsuccess = () => resolve(query.result);
+function read(db,store,operation) {
+  return new Promise((resolve,reject)=>{
+    const request=operation(db.transaction(store).objectStore(store));
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
   });
-  return rows.map(row => ({ ...validateAudit(row), id: row.id, version: row.version, parentId: row.parentId }));
+}
+
+// Keep the old database intact for rollback. The migration marker and all
+// copied rows commit together. Re-check the marker under the same write lock.
+export async function openWorkspace() {
+  const db=await openStore("srp.workspace.2");
+  if (await read(db,"meta",store=>store.get("initialized"))) return db;
+  const old=await openStore("srp.workspace");
+  let rows;
+  try { rows=await read(old,"audits",store=>store.getAll()); }
+  finally { old.close(); }
+  await new Promise((resolve,reject)=>{
+    const tx=db.transaction(["meta","audits"],"readwrite");
+    const meta=tx.objectStore("meta");
+    const marker=meta.get("initialized");
+    marker.onsuccess=()=>{
+      if (marker.result) return;
+      const store=tx.objectStore("audits");
+      for (const row of rows) store.add(row);
+      meta.put(true,"initialized");
+    };
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(tx.error || new Error("Could not copy earlier reviews."));
+  });
+  return db;
+}
+
+export async function allAudits(db, recovery=[]) {
+  const rows=await read(db,"audits",store=>store.getAll());
+  const valid=[];
+  for (const row of rows) {
+    try {
+      if (typeof row.id!=="string" || !/^[a-z0-9_-]+$/i.test(row.id)) throw new Error("Invalid local ID");
+      valid.push({...validateAudit(row),id:row.id,version:row.version,parentId:row.parentId});
+    } catch { recovery.push(row); }
+  }
+  return valid;
 }
 
 export function saveAudit(db, audit, remove = false) {
   const record = {
-    ...validateAudit(audit),
+    ...validateAudit({...audit,schemaVersion:"srp.review/v2"}),
     id: audit.id || crypto.getRandomValues(new Uint32Array(4)).join("-"),
     parentId: audit.parentId,
     version: (audit.version ?? 0) + 1

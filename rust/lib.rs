@@ -2,6 +2,8 @@
 //! verification worker. Each module instance owns one reusable message buffer.
 mod review;
 mod sarif;
+mod snapshot;
+mod threads;
 mod validation;
 mod verify;
 
@@ -12,6 +14,13 @@ use std::cell::RefCell;
 fn dispatch(request: &Value) -> Result<Value> {
     let value = &request["value"];
     match request["action"].as_str() {
+        Some("snapshot") => {
+            snapshot::identity(&validation::validate_audit(value)?).map(Value::String)
+        }
+        Some("advance") => snapshot::advance(value),
+        Some("diff") => snapshot::diff(value),
+        Some("carryThreads") => threads::carry(value),
+        Some("discussion") => threads::discussion(value),
         Some("audit") => validation::validate_audit(value),
         Some("receipt") => validation::validate_receipt(value),
         Some("markdown") => validation::markdown(value).map(Value::String),

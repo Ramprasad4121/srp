@@ -56,7 +56,7 @@ test("review imports require supported relative paths, valid metadata and human 
   assert.throws(() => validateAudit({ ...audit, files: [source, source] }), /Duplicate/);
   for (const change of [
     { name: " " }, { name: "x".repeat(91) }, { revision: "head" }, { network: "unknown" },
-    { schemaVersion: "srp.review/v2" }, { updatedAt: "2025-02-29T10:02:22Z" }, { files: [] },
+    { schemaVersion: "srp.review/v3" }, { updatedAt: "2025-02-29T10:02:22Z" }, { files: [] },
     { files: [{ ...source, source: 3 }] }, { files: [{ ...source, reviewed: "false" }] },
     { files: [{ ...source, note: "x".repeat(8001) }] }, { receipt: {} }
   ]) assert.throws(() => validateAudit({ ...audit, ...change }));

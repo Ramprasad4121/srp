@@ -30,7 +30,8 @@ test("workspace entry point and local assets are served", async () => {
     "icons.js": "text/javascript", "examples.js": "text/javascript", "example.json": "application/json",
     "srp.wasm": "application/wasm", "engine.js": "text/javascript", "checks.js": "text/javascript",
     "draft.js": "text/javascript", "draft.css": "text/css",
-    "temple.webp": "image/webp", "brand.svg": "image/svg+xml", "geist.woff2": "font/woff2"
+    "manrope.woff2": "font/woff2", "brand.svg": "image/svg+xml", "plex-mono.woff2": "font/woff2",
+    "cycle.js": "text/javascript", "github.js": "text/javascript", "threads.js": "text/javascript"
   })) {
     const response = await fetch(`${base}/workspace/${file}`);
     assert.equal(response.status, 200, file);

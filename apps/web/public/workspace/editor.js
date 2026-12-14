@@ -1,3 +1,4 @@
+import { cycleBar } from "./cycle.js";
 import { chain, icon } from "./icons.js";
 import { escape, actions, badge, progress, refs, options } from "./ui.js";
 import { networks } from "./records.js";
@@ -23,7 +24,7 @@ export function comparison(previous, current) {
     <div class="comparison" data-line="${line}">${panel("Previous", previous)}${panel("Current", current)}</div>`;
 }
 
-export function review(audit, index, sample, previous) {
+export function review(audit, index, sample, previous, parent) {
   const file = audit.files[index];
   const remaining = audit.files.some(other => !other.reviewed && other !== file);
   const total = countLines(file.source);
@@ -38,17 +39,18 @@ export function review(audit, index, sample, previous) {
       </div>
       <div class="actions audit-tools">
         ${actions([["attach", audit.receipt ? "Receipt · " + audit.receipt.status : "Verification", "layers"],
-                   ["update", "New revision", "plus"], ["handoff", "Handoff", "arrow"], ["export","Export","download","primary"]])}
+                   ["update", audit.origin ? "Refresh PR" : "New revision", "plus"], ["handoff", "Handoff", "arrow"], ["export","Export","download","primary"]])}
         <button class="btn" data-action="manage" aria-label="Audit options">${icon("more")}</button>
       </div>
     </div>
     ${sample ? '<p class="hint">Example project. Edits last until you reload. Export a copy to keep your work.</p>' : ""}
+    ${cycleBar(audit, parent)}
     <div class="review">
       <aside>
         <div class="files-head"><h3>Files reviewed</h3>${progress(audit)}</div>
         <div class="paths">
           ${audit.files.map((item, i) => `<button data-file="${i}" ${i === index ? 'aria-current="true"' : ""}>
-            ${icon(item.reviewed ? "checked" : "file", 16)}<span>${escape(item.path)}</span>
+            ${icon(item.reviewed ? "checked" : "file", 16)}<span>${escape(item.path)}</span>${item.inherited ? "<em>Prior</em>" : ""}
           </button>`).join("")}
         </div>
       </aside>
@@ -61,7 +63,7 @@ export function review(audit, index, sample, previous) {
           </div>
         </div>
         <div class="source" tabindex="0" aria-label="Source code">
-          ${total <= 20000 ? `<pre class="gutter" aria-hidden="true">${Array.from({length:total}, (_,i) => i + 1).join("\n")}</pre>` : ""}
+          ${total <= 3000 ? `<pre class="gutter" aria-hidden="true">${Array.from({length:total}, (_,i) => `<button type="button" tabindex="-1" title="Ask about line ${i+1}" data-line="${i+1}">${i+1}</button>`).join("")}</pre>` : ""}
           <pre><code>${escape(file.source)}</code></pre>
         </div>
         <div class="notes">
@@ -86,7 +88,8 @@ export function sourceForm(previous) {
       <label>Network<select name="network">${options(networks, previous?.network)}</select></label>
       <label>Git revision (optional)<input name="revision" type="text" maxlength="64" pattern="[0-9a-fA-F]{7,64}" title="7 to 64 hexadecimal characters" placeholder="Commit SHA"></label>
     </div>
-    ${previous ? "<p>Select the full new snapshot. Matching paths keep their notes. Only identical files keep review marks. The old audit and its receipt stay separate.</p>" : ""}
+    <label>Build context (optional)<input name="build" maxlength="120" placeholder="Compiler, dependencies or build profile" value="${escape(previous?.build || "")}"></label>
+    ${previous ? "<p>Select the full new snapshot. Changing the project name, network or build context starts a fresh review. Within the same context, only identical files at identical paths keep review marks.</p>" : ""}
     <div class="drop">
       <strong>Contract sources</strong>
       <p>Solidity, Rust, Vyper, Move, Cairo and Yul<br>Up to 300 files and 4 MiB combined</p>

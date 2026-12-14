@@ -32,7 +32,7 @@ export function heading() {
       <div class="eyebrow">R12 Labs · Security Reasoning Protocol</div>
       <h1>Audit workspace</h1>
       <p>Review contract code, compare revisions, and share decisions.</p>
-      <div class="actions">${actions([["new", "New audit", "plus", "primary"], ["import", "Import audit", "upload"]])}</div>
+      <div class="actions">${actions([["new", "New audit", "plus", "primary"], ["github","Import pull request","arrow"], ["import", "Import audit", "upload"]])}</div>
     </div>
   </section>
   <section class="wrap audits">
@@ -160,6 +160,7 @@ export function recordResult(result) {
   return `<h3>${title}</h3>
     <p>Reviewer (self-reported) · ${escape(result.reviewer)}</p>
     ${result.matches ? "<p>Revision label, network, file paths and SHA-256 digests match. Review marks are unsigned.</p>" : ""}
+    ${result.legacy ? "<p>This older record has no snapshot identifier. File comparisons are available. Ask for an updated record before relying on its completion status.</p>" : result.sameSnapshot ? "" : "<p>Snapshot identities differ. Check the project, scope and build settings.</p>"}
     ${result.sameRevision ? "" : "<p>The revision labels differ.</p>"}
     ${result.sameNetwork ? "" : "<p>The networks differ.</p>"}
     ${lists.filter(([, items]) => items.length).map(([label, items]) => `<details open><summary>${label} (${items.length})</summary>

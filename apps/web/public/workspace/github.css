@@ -1,0 +1,18 @@
+dialog:has(.gh-import) { width: min(650px, 94%); }
+#gh-fields[hidden], .gh-import [hidden], #gh-status:empty { display: none; }
+.gh-import label, .gh-import .two > *, #gh-fields > * { min-width: 0; }
+.gh-import input, .gh-import select { max-width: 100%; }
+.gh-import input:read-only { color: #495974; background: #f5f7fb; }
+#gh-fields { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+#gh-commits, .gh-list pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.65 var(--mono); }
+#gh-commits { color: #364768; background: #f4f7ff; border-left: 3px solid #405cf5; padding: 12px; margin: 0; }
+.gh-import details { padding: 10px 0; border-bottom: 1px solid #dee4ef; }
+.gh-import summary { font-size: 14px; line-height: 1.5; font-weight: 550; margin: 0; cursor: pointer; }
+.gh-list { max-height: 165px; overflow: auto; color: #253657; padding: 10px 0; }
+.gh-pages { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.gh-pages .btn { min-height: 32px; font-size: 12px; padding-inline: 8px; }
+#gh-status { color: #2343ca; }
+@media (max-width: 470px) {
+  .gh-import .foot .btn { flex: auto; padding-inline: 10px; }
+  .gh-import .foot .primary { width: 100%; }
+}
