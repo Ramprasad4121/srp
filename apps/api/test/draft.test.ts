@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
-import { handoffPreview, requestHandoff } from "../../web/public/workspace/draft.js";
+import { handoffPreview, preferences, requestHandoff } from "../../web/public/workspace/draft.js";
 
 test("only saved notes and progress enter the handoff preview", () => {
   const preview = handoffPreview({
@@ -97,6 +97,93 @@ test("empty or incomplete answers are never shown as drafts", async t => {
     const partial = { ...item.answer, status: "incomplete", stop_reason: "max_tokens", candidates: [] };
     const request = t.mock.method(globalThis, "fetch", async () => Response.json(partial));
     await assert.rejects(requestHandoff(item.provider, model, randomUUID(), preview), /no complete draft/);
+    request.mock.restore();
+  }
+});
+
+test("OpenRouter accepts a routed model and reports usage without forwarding extra fields", async t => {
+  const key = randomUUID();
+  const request = t.mock.method(globalThis, "fetch", async () => Response.json({
+    choices: [{ finish_reason: "stop", message: { content: draft } }],
+    usage: { prompt_tokens: 25, completion_tokens: 7, extra: "ignored" }
+  }));
+  const onUsage = t.mock.fn();
+  const slug = "publisher/small-1.2:free";
+  assert.equal(await requestHandoff("openrouter", slug, key, preview, undefined, { outputTokens: 512, onUsage }), draft);
+  const [url, options] = request.mock.calls[0].arguments as [string, RequestInit];
+  assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+  assert.equal(new Headers(options.headers).get("authorization"), "Bearer " + key);
+  assert.deepEqual(JSON.parse(String(options.body)), { model: slug, messages, stream: false, max_completion_tokens: 512 });
+  assert.deepEqual(onUsage.mock.calls[0].arguments, [{ input: 25, output: 7 }]);
+});
+
+test("Ollama only posts an explicit non-streaming chat to loopback, without a key", async t => {
+  const request = t.mock.method(globalThis, "fetch", async () => Response.json({
+    done: true, done_reason: "stop", message: { content: draft, thinking: "ignored" },
+    prompt_eval_count: 25, eval_count: 7
+  }));
+  const onUsage = t.mock.fn();
+  const slug = "local/example:2b";
+  assert.equal(await requestHandoff("ollama", slug, "", preview, undefined, { outputTokens: 256, onUsage }), draft);
+  const [url, options] = request.mock.calls[0].arguments as [string, RequestInit];
+  assert.equal(url, "http://127.0.0.1:11434/api/chat");
+  assert.deepEqual(options.headers, { "Content-Type": "application/json" });
+  assert.equal(options.credentials, "omit");
+  assert.equal(options.redirect, "error");
+  assert.deepEqual(JSON.parse(String(options.body)), { model: slug, messages, stream: false, options: { num_predict: 256 } });
+  assert.deepEqual(onUsage.mock.calls[0].arguments, [{ input: 25, output: 7 }]);
+});
+
+test("incomplete and blocked router or local responses stay out of the draft", async t => {
+  for (const [provider, id, token, answer] of [
+    ["ollama", "model", "", { done: true, done_reason: "length", message: { content: draft } }],
+    ["openrouter", "org/model", randomUUID(), { choices: [{ finish_reason: "length", message: { content: draft } }] }]
+  ] as const) {
+    const request = t.mock.method(globalThis, "fetch", async () => Response.json(answer));
+    await assert.rejects(requestHandoff(provider, id, token, preview), /no complete draft/);
+    request.mock.restore();
+  }
+  t.mock.method(globalThis, "fetch", async () => { throw new Error("offline"); });
+  await assert.rejects(requestHandoff("ollama", "installed", "", preview), /blocked local access/);
+});
+
+test("only explicit provider preferences survive normalization", () => {
+  const allowed = { provider: "openrouter", model: "vendor/text", inputKiB: 4, outputTokens: 1024 };
+  assert.deepEqual(preferences({ ...allowed, apiKey: randomUUID(), preview, result: draft, endpoint: "https://example.invalid" }), allowed);
+  assert.throws(() => preferences({ ...allowed, provider: "unknown" }));
+  assert.throws(() => preferences({ ...allowed, inputKiB: 6 }));
+  assert.throws(() => preferences({ ...allowed, outputTokens: 1.5 }));
+});
+
+test("invalid slugs, local cloud tags, local keys and excess UTF-8 bytes never reach fetch", async t => {
+  const request = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  const key = randomUUID();
+  for (const invalid of [
+    ["openrouter", "missing-publisher", key, preview],
+    ["openrouter", "org/model/path", key, preview],
+    ["ollama", "model:cloud", "", preview],
+    ["ollama", "model:2b-cloud", "", preview],
+    ["ollama", "model", key, preview],
+    ["ollama", "https://example.com", "", preview]
+  ]) await assert.rejects(requestHandoff(...invalid));
+  await assert.rejects(requestHandoff("openai", model, key, "€".repeat(1366), undefined, { inputKiB: 4 }), /input limit/);
+  assert.equal(request.mock.callCount(), 0);
+});
+
+test("output cap and provider usage normalization work for the original adapters", async t => {
+  for (const { provider, answer } of cases) {
+    const request = t.mock.method(globalThis, "fetch", async () => Response.json({
+      ...answer,
+      usage: { input_tokens: 8, output_tokens: 2 },
+      usageMetadata: { promptTokenCount: 8, candidatesTokenCount: 2 }
+    }));
+    const onUsage = t.mock.fn();
+    await requestHandoff(provider, model, randomUUID(), "€".repeat(1365) + "!", undefined, { inputKiB: 4, outputTokens: 512, onUsage });
+    const [, options] = request.mock.calls[0].arguments as [string, RequestInit];
+    const parsed = JSON.parse(String(options.body));
+    assert.equal(provider === "openai" ? parsed.max_output_tokens : provider === "anthropic"
+      ? parsed.max_tokens : parsed.generationConfig.maxOutputTokens, 512);
+    assert.deepEqual(onUsage.mock.calls[0].arguments, [{ input: 8, output: 2 }]);
     request.mock.restore();
   }
 });

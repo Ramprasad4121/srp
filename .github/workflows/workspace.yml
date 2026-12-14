@@ -25,5 +25,5 @@ jobs:
         run: |
           scripts/build-workspace.sh
           git diff --exit-code -- apps/web/public/workspace/srp.wasm
-      - run: node --test apps/api/test/{records,revisions,web,cycle,draft,github,continuous,report,spec}.test.ts
+      - run: node --test apps/api/test/{records,revisions,web,cycle,draft,github,continuous,report,spec,library}.test.ts
       - run: node scripts/export-workspace.mjs "$RUNNER_TEMP/srp-workspace"
