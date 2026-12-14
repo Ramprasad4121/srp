@@ -60,7 +60,7 @@ pub fn independent(audit: &Value, reviewer: &Value, date: &Value) -> Result<Valu
     copy["reviewer"] = json!(name);
     copy["updatedAt"] = date.clone();
     copy["receipt"] = Value::Null;
-    for key in ["threads", "prior"] {
+    for key in ["threads", "prior", "returned"] {
         copy.as_object_mut().unwrap().remove(key);
     }
     for file in copy["files"].as_array_mut().context("Missing sources")? {

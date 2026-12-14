@@ -1,3 +1,4 @@
+import { openReport } from "./report.js";
 import { openGithub } from "./github.js";
 import { openThreads } from "./threads.js";
 import { snapshotId, advance, openChanges, showDiff } from "./cycle.js";
@@ -322,6 +323,7 @@ function handoff() {
       ["draft","Draft handoff","file"],
       ["json","Full JSON with source","download"]
     ])}</div>
+    ${current.returned ? `<small>Saved return from ${escape(current.returned.reviewer)} · ${current.returned.files.filter(f=>f.reviewed).length} of ${current.files.length} reviewed. Names are self-reported.</small>` : ""}
     <p>The return record contains paths, content digests, network, revision, reviewer and file decisions. It excludes source and notes.</p>
     <div class="handoff-actions">${actions([
       ["record","Download review record","download"],
@@ -346,8 +348,13 @@ function checkReturned() {
       const input = $("#returned");
       const file = input.files[0];
       if (file.size > 8 * 1024 * 1024) throw new Error("Record exceeds 8 MiB.");
-      const result = compareRecord(original, JSON.parse(await file.text()));
-      if (dialog.open && input.isConnected) modal("Review comparison", recordResult(result));
+      const returned = JSON.parse(await file.text());
+      const result = compareRecord(original, returned);
+      if (!dialog.open || !input.isConnected || current !== original) return;
+      modal("Review comparison", recordResult(result) +
+        (result.matches ? "<p>Save this record separately from your marks for the review report.</p>" : ""),
+        result.matches ? (original.returned ? "Replace saved record" : "Save record") : null,
+        () => update({returned}));
     });
 }
 
@@ -469,7 +476,8 @@ const commands = {
       go("#/audits");
     }),
   export: () => modal("Export audit", `<p>Markdown includes notes, review status and evidence. JSON also includes source files, questions and any PR baseline for continuing a review.</p>
-    <div class="actions">${actions([["markdown","Markdown report","download"],["json","Full JSON","download"]])}</div>`),
+    <div class="actions">${actions([["report","Preview HTML / PDF","file","primary"],["markdown","Markdown report","download"],["json","Full JSON","download"]])}</div>`),
+  report: () => openReport(current,modal,dialog,downloadText),
   markdown: () => download("md"),
   json: () => download("json"),
   compare: () => {

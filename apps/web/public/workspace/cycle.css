@@ -30,3 +30,7 @@ dialog:has(.line-diff) {width:min(1300px,96%)}
   .change-row {flex-wrap:wrap}
   .diff-lines code,.diff-lines i { font-size:12px }
 }
+dialog:has(.report-controls) { width:min(860px,96%) }
+.report-controls {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.report-controls label {display:flex;gap:8px;align-items:center}
+.report-controls iframe {width:100%;height:49vh;border:1px solid var(--line);background:#fff}
