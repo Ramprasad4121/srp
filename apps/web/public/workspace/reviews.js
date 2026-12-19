@@ -86,27 +86,44 @@ export async function allAudits(db, recovery=[]) {
   return valid;
 }
 
-export function saveAudit(db, audit, remove = false) {
+function conflict() {
+  return new Error("This audit changed in another tab. Copy any unsaved notes and reload this page.");
+}
+
+export async function assertCurrent(db, audit) {
+  const saved = await read(db, "audits", store => store.get(audit.id));
+  if (!saved || saved.version !== audit.version) throw conflict();
+}
+
+export function saveAudit(db, audit, { remove = false, parent } = {}) {
   const record = {
     ...validateAudit({...audit,schemaVersion:"srp.review/v2"}),
     id: audit.id || crypto.getRandomValues(new Uint32Array(4)).join("-"),
-    parentId: audit.parentId,
+    parentId: parent?.id ?? audit.parentId,
     version: (audit.version ?? 0) + 1
   };
   return new Promise((resolve, reject) => {
     const transaction = db.transaction("audits", "readwrite");
     const store = transaction.objectStore("audits");
-    const query = store.get(record.id);
+    // Check the source and insert its revision under the same write lock.
+    // A fresh import has no source row. add() also protects against ID collisions.
+    const source = parent ?? audit;
+    transaction.oncomplete = () => resolve(record);
+    transaction.onabort = () => reject(transaction.error ?? new Error("Could not save this audit."));
+    if (!source.id) {
+      store.add(record);
+      return;
+    }
+    const query = store.get(source.id);
     query.onsuccess = () => {
-      if (query.result?.version !== audit.version) {
-        reject(new Error("This audit changed in another tab. Copy any unsaved notes and reload this page."));
+      if (!query.result || query.result.version !== source.version) {
+        reject(conflict());
         transaction.abort();
         return;
       }
-      if (remove) store.delete(record.id);
+      if (parent) store.add(record);
+      else if (remove) store.delete(record.id);
       else store.put(record);
     };
-    transaction.oncomplete = () => resolve(record);
-    transaction.onabort = () => reject(transaction.error ?? new Error("Could not save this audit."));
   });
 }

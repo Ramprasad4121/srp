@@ -42,6 +42,7 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node scripts/smoke-workspace.mjs "$RUNNER_TEMP/srp-workspace"
+      - run: node scripts/check-refresh.mjs "$RUNNER_TEMP/srp-workspace"
 
   publish:
     needs: rust

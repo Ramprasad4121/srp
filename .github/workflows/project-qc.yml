@@ -4,8 +4,11 @@ on:
     paths:
       - '.github/workflows/project-qc.yml'
       - 'scripts/check-public-project.mjs'
-      - 'apps/web/public/workspace/github.js'
-      - 'apps/web/public/workspace/records.js'
+      - 'scripts/export-workspace.mjs'
+      - 'apps/web/public/index.html'
+      - 'apps/web/public/workspace/**'
+      - 'rust/**'
+      - 'package-lock.json'
   schedule:
     - cron: '17 5 * * 2'
   workflow_dispatch:
