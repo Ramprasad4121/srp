@@ -24,7 +24,7 @@ export function comparison(previous, current) {
     <div class="comparison" data-line="${line}">${panel("Previous", previous)}${panel("Current", current)}</div>`;
 }
 
-export function review(audit, index, sample, previous, parent) {
+export function review(audit, index, previous, parent) {
   const file = audit.files[index];
   const remaining = audit.files.some(other => !other.reviewed && other !== file);
   const total = countLines(file.source);
@@ -43,7 +43,6 @@ export function review(audit, index, sample, previous, parent) {
         <button class="btn" data-action="manage" aria-label="Audit options">${icon("more")}</button>
       </div>
     </div>
-    ${sample ? '<p class="hint">Example project. Edits last until you reload. Export a copy to keep your work.</p>' : ""}
     ${cycleBar(audit, parent)}
     <div class="review">
       <aside>
@@ -83,7 +82,7 @@ export function review(audit, index, sample, previous, parent) {
 }
 
 export function sourceForm(previous) {
-  return `<label>Project name<input name="name" required maxlength="90" placeholder="My project" value="${escape(previous?.name ?? "")}"></label>
+  return `<label>Project name<input name="name" required maxlength="90" value="${escape(previous?.name ?? "")}"></label>
     <div class="two">
       <label>Network<select name="network">${options(networks, previous?.network)}</select></label>
       <label>Git revision (optional)<input name="revision" type="text" maxlength="64" pattern="[0-9a-fA-F]{7,64}" title="7 to 64 hexadecimal characters" placeholder="Commit SHA"></label>
@@ -106,6 +105,6 @@ export function sourceForm(previous) {
 export function citationForm() {
   return `<p>Add a source to the current file’s notes.</p>
     <label>Reference<select id="reference">${options([...refs.map(([title]) => title), "Other"])}</select></label>
-    <label>Source URL<input name="url" type="url" pattern="https?://.+" required value="${refs[0][1]}" placeholder="https://"></label>
+    <label>Source URL<input name="url" type="url" pattern="https?://.+" required value="${refs[0][1]}"></label>
     <label>Context (optional)<input name="context" maxlength="300" placeholder="What does this support?"></label>`;
 }

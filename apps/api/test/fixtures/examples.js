@@ -1,4 +1,4 @@
-// Small fictional projects for trying the review flow. Never mixed with personal records.
+// Fictional review records for tests of import, revision, history and reporting.
 const samples = [
   ["Meridian Vault", "Ethereum", "7d31a6f", 4, ["Vault", "Deposit", "Withdrawal", "Asset", "Shares", "Balance"]],
   ["Tidal Finance", "Solana", "ae28d45", 2, ["pool", "position", "quote", "token", "ledger"]],

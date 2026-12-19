@@ -2,17 +2,17 @@ import { icon } from "./icons.js";
 
 const fields = {
   fee: [
-    ["amountMin", "Minimum amount", "10003"],
-    ["amountMax", "Maximum amount", "10102"],
-    ["rateMin", "Minimum rate (bp)", "250"],
-    ["rateMax", "Maximum rate (bp)", "250"],
-    ["minimumPayout", "Required minimum payout", "9753"]
+    ["amountMin", "Minimum amount"],
+    ["amountMax", "Maximum amount"],
+    ["rateMin", "Minimum rate (bp)"],
+    ["rateMax", "Maximum rate (bp)"],
+    ["minimumPayout", "Required minimum payout"]
   ],
   vesting: [
-    ["allocation", "Total allocation", "10003"],
-    ["periods", "Number of periods", "12"],
-    ["cliff", "First unlock period", "3"],
-    ["releaseCap", "Maximum release per period", "2500"]
+    ["allocation", "Total allocation"],
+    ["periods", "Number of periods"],
+    ["cliff", "First unlock period"],
+    ["releaseCap", "Maximum release per period"]
   ]
 };
 
@@ -47,7 +47,7 @@ export function openSpec({ dialog, audit, snapshot = null, save }) {
       <div class="spec-grid">
         <label>Template<select name="template"><option value="fee">Fee allocation</option><option value="vesting">Linear vesting</option></select></label>
         <label>Rounding<select name="rounding"><option value="down">Down (floor)</option><option value="up">Up (ceiling)</option></select></label>
-        <label>Base unit<input name="unit" value="wei" maxlength="24" required spellcheck="false"></label>
+        <label>Base unit<input name="unit" maxlength="24" required spellcheck="false"></label>
         <div class="spec-fields"></div>
       </div>
       <p id="spec-formula"></p>
@@ -85,8 +85,8 @@ export function openSpec({ dialog, audit, snapshot = null, save }) {
     if (input) {
       for (const key of ["template", "rounding", "unit"]) controls[key].value = input[key];
     }
-    form.querySelector(".spec-fields").innerHTML = fields[controls.template.value].map(([key, label, initial]) =>
-      `<label>${label}<input name="${key}" value="${initial}" inputmode="numeric" maxlength="20" required></label>`
+    form.querySelector(".spec-fields").innerHTML = fields[controls.template.value].map(([key, label]) =>
+      `<label>${label}<input name="${key}" inputmode="numeric" maxlength="20" required></label>`
     ).join("");
     if (input) {
       for (const [key] of fields[input.template]) controls[key].value = input[key];

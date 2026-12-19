@@ -2,10 +2,29 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+
+const fixtures = ["examples.js", "example.json"];
+
+test("re-export clears retired fixtures and preserves unrelated files", t => {
+  const dir = mkdtempSync(join(tmpdir(), "srp-export-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const build = () => execFileSync(process.execPath, ["scripts/export-workspace.mjs", dir]);
+  const workspace = join(dir, "workspace");
+  build();
+  for (const file of fixtures) {
+    assert.equal(existsSync(join(workspace, file)), false, file);
+    writeFileSync(join(workspace, file), "retired fixture");
+  }
+  const custom = join(workspace, "custom.json");
+  writeFileSync(custom, "{}");
+  build();
+  for (const file of fixtures) assert.equal(existsSync(join(workspace, file)), false, file);
+  assert.equal(readFileSync(custom, "utf8"), "{}");
+});
 
 test("only a tested main tip advances the R12 Labs channel and keeps previous files", t => {
   const dir = mkdtempSync(join(tmpdir(), "srp-publish-"));
@@ -65,8 +84,11 @@ test("only a tested main tip advances the R12 Labs channel and keeps previous fi
       path === "workspace/main.js" ? "apps/web/public/" + path : join(dir, "public", path)));
   }
   assert.equal(git("status", "--porcelain"), "");
-  assert.match(Buffer.from(files["workspace/main.js"], "base64").toString(),
-    /fetch\(new URL\("\.\/example\.json", import\.meta\.url\)\)/);
+  for (const file of fixtures) assert.equal(Object.hasOwn(files, "workspace/" + file), false, file);
+  for (const [path, bytes] of Object.entries(files)) {
+    if (path.endsWith(".js")) assert.doesNotMatch(Buffer.from(bytes, "base64").toString(),
+      /examples\.js|example\.json|sampleAudits|Meridian Vault|Review examples/, path);
+  }
   const entry = join(dir, "public/index.html");
   const html = readFileSync(entry, "utf8");
   const pack = () => run(process.execPath, ["scripts/package-workspace.mjs",

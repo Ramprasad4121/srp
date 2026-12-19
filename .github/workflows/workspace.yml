@@ -62,3 +62,38 @@ jobs:
         env:
           TESTED_DIGEST: ${{ needs.rust.outputs.digest }}
         run: scripts/publish-workspace.sh
+
+  rollout:
+    needs: [rust, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run verification in the published R12 Labs workspace
+        env:
+          TESTED_DIGEST: ${{ needs.rust.outputs.digest }}
+        run: |
+          set -euo pipefail
+          folder="$RUNNER_TEMP/srp-workspace"
+          node scripts/export-workspace.mjs "$folder"
+          # Allow time for GitHub and site caches. A newer tip has its own check.
+          for delay in 0 45 90 150; do
+            sleep "$delay"
+            main=$(git ls-remote --exit-code origin refs/heads/main)
+            if [[ "${main%%[[:space:]]*}" != "$GITHUB_SHA" ]]; then
+              echo "Superseded by a newer main commit. Stopping the rollout check." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if node scripts/smoke-workspace.mjs "$folder" --served "$TESTED_DIGEST"; then
+              echo "R12 Labs loaded SRP $GITHUB_SHA with digest $TESTED_DIGEST in Chrome." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::R12 Labs did not load the tested SRP release. Check the channel and deployment."
+          exit 1

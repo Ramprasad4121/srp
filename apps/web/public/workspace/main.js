@@ -5,18 +5,16 @@ import { openGithub } from "./github.js";
 import { openThreads } from "./threads.js";
 import { snapshotId, advance, openChanges, showDiff } from "./cycle.js";
 import { openDraft } from "./draft.js";
-import { sampleAudits } from "./examples.js";
 import { validateAudit, validateReceipt, auditMarkdown, reviewRecord, compareRecord, independentReview, unchangedPull } from "./records.js";
 import { openWorkspace, allAudits, saveAudit, assertCurrent, readSources, prepareRevision } from "./reviews.js";
 import { review, sourceForm, citationForm, comparison } from "./editor.js";
-import { $, escape, actions, refs, hosted, recordResult, toolbar, heading, listing, filterForm, receiptView, verification, resources } from "./ui.js";
+import { $, escape, actions, refs, recordResult, toolbar, heading, listing, filterForm, receiptView, verification, resources } from "./ui.js";
 import { icon } from "./icons.js";
 
 const dialog = $("dialog");
-const samples = sampleAudits();
 const recovery = [];
 let db, audits = [], current, inspected;
-let examples = true, grid = false, fileIndex = 0;
+let grid = false, fileIndex = 0;
 let filters = {};
 let lastRoute = location.hash;
 let toastTimeout;
@@ -64,14 +62,8 @@ function modal(title, body, submit, accept) {
   if (!dialog.open) dialog.showModal();
 }
 
-function setSpace(useExamples) {
-  examples = useExamples;
-  filters = {};
-  try { localStorage.setItem("srp.space", examples ? "examples" : "local"); } catch { /* Session only. */ }
-}
-
 function list() {
-  $("#rows").innerHTML = listing(examples ? samples : audits, filters, grid);
+  $("#rows").innerHTML = listing(audits, filters, grid);
 }
 
 function dirty() {
@@ -87,10 +79,9 @@ function route() {
   const [, section, id] = location.hash.split("/");
   if (section === "verification" && current) returnTo = current;
   if (section !== "verification") returnTo = undefined;
-  current = section === "audit" && [...audits, ...samples].find(item => item.id === id);
+  current = section === "audit" && audits.find(item => item.id === id);
   const page = ["resources", "verification"].includes(section) ? section : "audits";
-  if (current) examples = samples.includes(current);
-  $("#tools").innerHTML = toolbar(examples);
+  $("#tools").innerHTML = toolbar();
   for (const link of document.querySelectorAll("nav a")) {
     if (link.hash === "#/" + page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -103,11 +94,13 @@ function route() {
     } catch { /* Session storage is optional. */ }
     renderFile();
   } else if (page === "audits") {
-    $("#main").innerHTML = heading();
+    $("#main").innerHTML = heading(audits.length, !!db);
     if (recovery.length) $("#main").insertAdjacentHTML("afterbegin",`<div class="wrap panel"><p>${recovery.length} local reviews could not be opened. Save the raw data before clearing storage. It may contain source and notes.</p>${actions([["recover","Download unreadable records","download"]])}</div>`);
-    $("#query").value = filters.query ?? "";
-    $("#query").oninput = event => { filters.query = event.target.value; list(); };
-    list();
+    if (audits.length) {
+      $("#query").value = filters.query ?? "";
+      $("#query").oninput = event => { filters.query = event.target.value; list(); };
+      list();
+    }
   } else {
     $("#main").innerHTML = page === "verification" ? verification(inspected, verificationWorker, receiptOrigin, returnTo) : resources();
   }
@@ -132,7 +125,7 @@ function previousFile() {
 
 function renderFile() {
   try { sessionStorage.setItem("srp.cursor."+current.id, String(fileIndex)); } catch { /* Optional. */ }
-  $("#main").innerHTML = review(current, fileIndex, examples, previousFile(), parentReview());
+  $("#main").innerHTML = review(current, fileIndex, previousFile(), parentReview());
   const gutter = $(".gutter");
   if (gutter) gutter.onclick = e => {
     const line = Number(e.target.dataset.line);
@@ -141,7 +134,7 @@ function renderFile() {
     questions({start:line,end:line});
   };
   $("#note").value = current.files[fileIndex].note;
-  const persist = examples ? () => {} : noteDraft(current,fileIndex,$("#note"),()=>$("#note").oninput());
+  const persist = noteDraft(current,fileIndex,$("#note"),()=>$("#note").oninput());
   $("#note").oninput = () => {
     persist();
     $("#note-status").textContent = dirty() ? "Unsaved" : "";
@@ -155,7 +148,7 @@ async function create(audit, parent) {
   if (!db) throw new Error("Browser storage unavailable. Enable IndexedDB to save reviews.");
   const record = await saveAudit(db, validateAudit(audit), { parent });
   audits.unshift(record);
-  setSpace(false);
+  filters = {};
   go("#/audit/" + record.id);
 }
 
@@ -167,7 +160,7 @@ async function update(changes, move = false) {
   note.readOnly = true;
   try {
     const next = { ...audit, ...changes, updatedAt: new Date().toISOString() };
-    const result = examples ? next : await saveAudit(db, next);
+    const result = await saveAudit(db, next);
     if (!result.spec) delete audit.spec;
     Object.assign(audit, result);
     if (move) fileIndex = nextUnread();
@@ -201,11 +194,11 @@ async function createRevision(previous, input) {
   const audit={...input, schemaVersion:"srp.review/v2", updatedAt:new Date().toISOString(), receipt:null};
   if (previous?.reviewer) audit.reviewer=previous.reviewer;
   if (unchangedPull(previous, audit)) {
-    if (!examples) await assertCurrent(db, previous);
+    await assertCurrent(db, previous);
     notify("Pull request is up to date. No new revision created.");
     return;
   }
-  await create(previous ? advance(previous,audit) : audit,examples ? undefined : previous);
+  await create(previous ? advance(previous,audit) : audit, previous);
 }
 
 function github(previous) {
@@ -274,7 +267,7 @@ function openJson(kind) {
       if (!db) throw new Error("Enable browser storage before importing.");
       const records=await restoreHistory(db,data);
       audits.unshift(...records);
-      setSpace(false);
+      filters = {};
       go("#/audit/"+records[0].id);
       return;
     }
@@ -467,11 +460,6 @@ const commands = {
     select:index=>{fileIndex=index;renderFile();},save:update,diff}),
   import: () => openJson("import"),
   inspect: () => openJson("inspect"),
-  switch: () => modal("Workspace", `<p>My workspace stores audits on this device. Example projects reset on reload.</p>
-    <div class="actions">${actions([["personal","My workspace","folder"],["samples","Example workspace","layers"]])}</div>
-    ${hosted ? "" : `<a class="resource" href="console.html">SRP Console ${icon("arrow")}</a>`}`),
-  personal: () => { setSpace(false); go("#/audits"); },
-  samples: () => { setSpace(true); go("#/audits"); },
   files: () => $("#files").click(),
   folder: () => $("#folder").click(),
   filters: () => modal("Filter audits", filterForm(filters), "Apply filters", data => {
@@ -488,14 +476,11 @@ const commands = {
   note: () => saveFile(false),
   cite,
   manage: () => modal("Audit options", `<p>${escape(current.name)} · ${current.files.length} files</p>
-    ${actions([["delete",examples ? "Reset example" : "Delete audit",null,"danger"]])}`),
-  delete: () => modal(examples ? "Reset example?" : "Delete audit?",
-    `<p>This removes your local changes to ${escape(current.name)}.</p>`, examples ? "Reset" : "Delete", async () => {
-      if (examples) samples[samples.indexOf(current)] = sampleAudits().find(item => item.id === current.id);
-      else {
-        await saveAudit(db, current, { remove: true });
-        audits = audits.filter(item => item.id !== current.id);
-      }
+    ${actions([["delete","Delete audit",null,"danger"]])}`),
+  delete: () => modal("Delete audit?",
+    `<p>This removes your local changes to ${escape(current.name)}.</p>`, "Delete", async () => {
+      await saveAudit(db, current, { remove: true });
+      audits = audits.filter(item => item.id !== current.id);
       clearDrafts(current);
       go("#/audits");
     }),
@@ -519,15 +504,6 @@ const commands = {
   attach: showReceipt,
   load: () => openJson("attach"),
   detach: () => modal("Remove receipt?", "<p>This removes the verification record from this audit.</p>", "Remove", () => update({ receipt: null })),
-  example: async () => {
-    const result = await fetch(new URL("./example.json", import.meta.url));
-    if (!result.ok) throw new Error("Could not load the example receipt.");
-    const receipt = validateReceipt(await result.json());
-    if (location.hash !== "#/verification" || verificationWorker || dialog.open) return;
-    inspected = receipt;
-    receiptOrigin = "Example receipt";
-    route();
-  },
 
 };
 
@@ -540,7 +516,7 @@ document.addEventListener("click", async event => {
   const button = event.target.closest("button[data-action], button[data-file]");
   if (!button || saving) return;
   const { action, file } = button.dataset;
-  if (dirty() && ["switch", "update", "manage", "export", "attach", "next", "handoff", "threads", "changes"].includes(action)) {
+  if (dirty() && ["update", "manage", "export", "attach", "next", "handoff", "threads", "changes"].includes(action)) {
     notify("Save your note before continuing.");
     return;
   }
@@ -574,9 +550,8 @@ document.addEventListener("keydown", event => {
 try {
   db = await openWorkspace();
   audits = await allAudits(db,recovery);
-  const space = localStorage.getItem("srp.space");
-  examples = space ? space === "examples" : !audits.length;
 } catch {
-  notify("Browser storage unavailable. You can still use the examples.");
+  db?.close();
+  db = undefined;
 }
 route();

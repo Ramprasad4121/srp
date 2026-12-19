@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {sampleAudits} from "../../web/public/workspace/examples.js";
+import {sampleAudits} from "./fixtures/examples.js";
 import {reportHtml} from "../../web/public/workspace/report.js";
 import {independentReview,reviewRecord,validateAudit,auditMarkdown} from "../../web/public/workspace/records.js";
 test("returned marks stay separate and match exact snapshots only",()=>{

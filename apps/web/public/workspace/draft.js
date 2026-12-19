@@ -4,8 +4,8 @@ const providers = {
   openai: { name: "OpenAI", origin: "https://api.openai.com" },
   anthropic: { name: "Anthropic", origin: "https://api.anthropic.com" },
   gemini: { name: "Gemini", origin: "https://generativelanguage.googleapis.com" },
-  openrouter: { name: "OpenRouter", origin: "https://openrouter.ai", hint: "publisher/model" },
-  ollama: { name: "Ollama", origin: "http://127.0.0.1:11434", hint: "installed-model:tag" }
+  openrouter: { name: "OpenRouter", origin: "https://openrouter.ai", hint: "Full OpenRouter model ID" },
+  ollama: { name: "Ollama", origin: "http://127.0.0.1:11434", hint: "Installed model name" }
 };
 
 const inputCaps = [4, 16, 32, 64, 128];

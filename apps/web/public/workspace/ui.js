@@ -18,12 +18,32 @@ export function options(items, selected) {
   return items.map(item => `<option ${item === selected ? "selected" : ""}>${escape(item)}</option>`).join("");
 }
 
-export function toolbar(examples) {
-  return `<a class="labs" href="${r12}">R12 Labs ${icon("external", 14)}</a>
-    <button data-action="switch" class="btn space">${icon("layers", 17)}${examples ? "Example workspace" : "My workspace"}${icon("down", 15)}</button>`;
+export function toolbar() {
+  return `<a class="labs" href="${r12}">R12 Labs ${icon("external", 14)}</a>`;
 }
 
-export function heading() {
+export function heading(count, storage) {
+  if (!storage) return `<section class="wrap sub" role="alert">
+    <h1>Browser storage unavailable</h1>
+    <p>Enable site storage and reload to open or save audits. You can still run verification checks in this tab.</p>
+    <a class="text" href="#/verification">Open verification ${icon("arrow")}</a>
+  </section>`;
+  if (!count) {
+    const entries = [
+      ["new", "New audit", "Choose contract files or a folder from this device.", "folder"],
+      ["github", "Import pull request", "Compare a public GitHub pull request with its merge base.", "commit"],
+      ["import", "Import audit", "Restore a review or its revision history from an SRP JSON backup.", "upload"]
+    ];
+    return `<section class="wrap start">
+      <div class="eyebrow">R12 Labs · Security Reasoning Protocol</div>
+      <h1>Audit workspace</h1>
+      <div class="sources">${entries.map(([action, title, detail, glyph]) =>
+        `<button data-action="${action}" aria-label="${title}">${icon(glyph, 22)}
+          <span><strong>${title}</strong><span>${detail}</span></span>${icon("arrow", 20)}
+        </button>`).join("")}</div>
+      <p>Audits are saved in this browser. Export a backup before switching devices or clearing site data.</p>
+    </section>`;
+  }
   return `<section class="hero">
     <div class="wrap">
       <div class="eyebrow">R12 Labs · Security Reasoning Protocol</div>
@@ -58,8 +78,7 @@ export function progress(audit) {
 }
 
 export function project(audit) {
-  const color = audit.id.startsWith("sample-") ? Number(audit.id.at(-1))
-    : Array.from(audit.name).reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) % 4, 0);
+  const color = Array.from(audit.name).reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) % 4, 0);
   return `<span class="project">${mark(color)}<span class="label"><strong>${escape(audit.name)}</strong>
     <small>${icon("commit", 14)}${audit.revision.slice(0, 8) || "Local snapshot"}${audit.reviewer ? " · " + escape(audit.reviewer) : ""}</small></span></span>`;
 }
@@ -91,10 +110,7 @@ export function listing(audits, filters, grid) {
     $(`[data-action="${mode}"]`).setAttribute("aria-pressed", String(grid === (mode === "grid")));
   }
   if (!matches.length) {
-    return `<div class="empty">${audits.length ?
-      "<h3>No matching audits</h3>" + actions([["clear","Clear filters"]]) :
-      "<h3>Start your first audit</h3><p>Choose a folder of contracts or import a saved SRP audit.</p>" + actions([["new","New audit","plus","primary"]])}
-    </div>`;
+    return `<div class="empty"><h3>No matching audits</h3>${actions([["clear","Clear filters"]])}</div>`;
   }
   return `<div class="${grid ? "tiles" : "audit-list"}">
     <div class="row columns" aria-hidden="true"><span>Project</span><span>Network</span><span>Status</span><span>Files reviewed</span><span>Updated</span></div>
@@ -135,10 +151,10 @@ export function verification(receipt, running, origin, returnTo) {
     ${returnTo ? `<a class="back" href="#/audit/${returnTo.id}">${icon("back", 16)} Back to ${escape(returnTo.name)}</a>` : '<div class="eyebrow">R12 Labs · SRP</div>'}<h1>Verification</h1>
     <p>Run two reference checks in your browser. Results cover the models below. They do not certify your uploaded contracts.</p>
     <div class="actions">${running ? actions([["stop", "Stop checks"]]) :
-      actions([["verify", "Run checks", "check", "primary"], ["inspect", "Open receipt", "upload"], ["example", "View example", "file"]])}</div>
+      actions([["verify", "Run checks", "check", "primary"], ["inspect", "Open receipt", "upload"]])}</div>
     ${running ? '<p class="running" role="status">Checking fee rounding and SARIF counts…</p>' : ""}
     ${receipt && !running ? `<p role="status">${origin}</p>` + receiptView(receipt) +
-      (origin === "Example receipt" ? "" : '<div class="actions">' + actions([["receipt", "Download receipt", "download"]]) + '</div>') : ""}
+      '<div class="actions">' + actions([["receipt", "Download receipt", "download"]]) + '</div>' : ""}
     <section class="panel"><h2>Accounting models</h2>
       <p>Define fee or vesting rules and check up to 50,000 cases locally. Open this tool from an audit’s Verification menu to link the result to that snapshot.</p>
       ${actions([["spec","Accounting models","layers"]])}
