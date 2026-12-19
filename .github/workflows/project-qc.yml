@@ -1,0 +1,41 @@
+name: Public project review workflow
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/project-qc.yml'
+      - 'scripts/check-public-project.mjs'
+      - 'scripts/export-workspace.mjs'
+      - 'apps/web/public/index.html'
+      - 'apps/web/public/workspace/**'
+      - 'rust/**'
+      - 'package-lock.json'
+  schedule:
+    - cron: '17 5 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: matrix.engine != 'chromium'
+        run: node_modules/.bin/playwright-core install --with-deps "${{ matrix.engine }}"
+      - run: node scripts/export-workspace.mjs "$RUNNER_TEMP/site"
+      - name: Import, exchange and refresh two public snapshots
+        env:
+          QA_ENGINE: ${{ matrix.engine }}
+        run: node scripts/check-public-project.mjs "$RUNNER_TEMP/site"

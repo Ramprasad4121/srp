@@ -6,8 +6,8 @@ import { openThreads } from "./threads.js";
 import { snapshotId, advance, openChanges, showDiff } from "./cycle.js";
 import { openDraft } from "./draft.js";
 import { sampleAudits } from "./examples.js";
-import { validateAudit, validateReceipt, auditMarkdown, reviewRecord, compareRecord, independentReview } from "./records.js";
-import { openWorkspace, allAudits, saveAudit, readSources, prepareRevision } from "./reviews.js";
+import { validateAudit, validateReceipt, auditMarkdown, reviewRecord, compareRecord, independentReview, unchangedPull } from "./records.js";
+import { openWorkspace, allAudits, saveAudit, assertCurrent, readSources, prepareRevision } from "./reviews.js";
 import { review, sourceForm, citationForm, comparison } from "./editor.js";
 import { $, escape, actions, refs, hosted, recordResult, toolbar, heading, listing, filterForm, receiptView, verification, resources } from "./ui.js";
 import { icon } from "./icons.js";
@@ -151,9 +151,9 @@ function renderFile() {
   $(".paths").scrollTop = selected.offsetTop - $(".paths").offsetTop;
 }
 
-async function create(audit, parentId) {
+async function create(audit, parent) {
   if (!db) throw new Error("Browser storage unavailable. Enable IndexedDB to save reviews.");
-  const record = await saveAudit(db, { ...validateAudit(audit), parentId });
+  const record = await saveAudit(db, validateAudit(audit), { parent });
   audits.unshift(record);
   setSpace(false);
   go("#/audit/" + record.id);
@@ -200,7 +200,12 @@ async function saveFile(toggle) {
 async function createRevision(previous, input) {
   const audit={...input, schemaVersion:"srp.review/v2", updatedAt:new Date().toISOString(), receipt:null};
   if (previous?.reviewer) audit.reviewer=previous.reviewer;
-  await create(previous ? advance(previous,audit) : audit,examples ? undefined : previous?.id);
+  if (unchangedPull(previous, audit)) {
+    if (!examples) await assertCurrent(db, previous);
+    notify("Pull request is up to date. No new revision created.");
+    return;
+  }
+  await create(previous ? advance(previous,audit) : audit,examples ? undefined : previous);
 }
 
 function github(previous) {
@@ -488,7 +493,7 @@ const commands = {
     `<p>This removes your local changes to ${escape(current.name)}.</p>`, examples ? "Reset" : "Delete", async () => {
       if (examples) samples[samples.indexOf(current)] = sampleAudits().find(item => item.id === current.id);
       else {
-        await saveAudit(db, current, true);
+        await saveAudit(db, current, { remove: true });
         audits = audits.filter(item => item.id !== current.id);
       }
       clearDrafts(current);

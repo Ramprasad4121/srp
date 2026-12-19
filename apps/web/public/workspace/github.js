@@ -76,6 +76,35 @@ async function tree(repository, commit, signal) {
   return files.sort((a, b) => a.path < b.path ? -1 : 1);
 }
 
+function overLimit(count, bytes) {
+  return count > 300 || bytes > 4 * 1024 * 1024;
+}
+
+// Count supported files once per ancestor, including the repository root.
+// Calling scopePull for every option would scan both trees for every folder.
+function folderTotals(files) {
+  const totals = new Map([["", { count: 0, bytes: 0 }]]);
+  for (const { path, size, reason } of files) {
+    if (reason) continue;
+    for (let i = 0; i >= 0; i = path.indexOf("/", i + 1)) {
+      const root = path.slice(0, i);
+      if (!totals.has(root)) totals.set(root, { count: 0, bytes: 0 });
+      const folder = totals.get(root);
+      folder.count++;
+      folder.bytes += size;
+    }
+  }
+  return totals;
+}
+
+function folderLabel(path, head, base) {
+  const limit = overLimit(head.count, head.bytes) || (base && overLimit(base.count, base.bytes));
+  const count = head.count === 1 ? "1 file" : head.count + " files";
+  const baseCount = base?.count ?? 0;
+  const compared = head.count === baseCount ? "" : " · " + baseCount + " in base";
+  return (path || "Entire repository") + " · " + count + compared + (limit ? " · Over limit" : "");
+}
+
 export async function previewPull(url, signal) {
   const origin = await resolvePull(parsePull(url), signal);
   const { repository, headRepository, base, head } = origin;
@@ -86,13 +115,11 @@ export async function previewPull(url, signal) {
   if (!sha.test(mergeBase)) throw new Error("GitHub could not provide a merge base. " + folderFallback);
   const headFiles = await tree(headRepository, head, signal);
   const baseFiles = head === mergeBase ? headFiles : await tree(repository, mergeBase, signal);
-  const roots = new Set();
-  for (const file of headFiles) {
-    if (file.reason) continue;
-    for (let i = file.path.indexOf("/"); i >= 0; i = file.path.indexOf("/", i + 1))
-      roots.add(file.path.slice(0, i));
-  }
-  return { origin: { ...origin, mergeBase }, headFiles, baseFiles, roots: ["", ...Array.from(roots).sort()] };
+  const heads = folderTotals(headFiles);
+  const bases = headFiles === baseFiles ? heads : folderTotals(baseFiles);
+  const roots = Array.from(heads.keys()).sort();
+  const labels = Object.fromEntries(roots.map(path => [path, folderLabel(path, heads.get(path), bases.get(path))]));
+  return { origin: { ...origin, mergeBase }, headFiles, baseFiles, roots, labels };
 }
 
 function select(entries, root) {
@@ -114,7 +141,7 @@ export function scopePull(preview, root) {
   const base = select(preview.baseFiles, root);
   let error = "";
   if (!head.files.length) error = "The PR head contains no supported files in this folder.";
-  else if ([head, base].some(side => side.files.length > 300 || side.bytes > 4 * 1024 * 1024))
+  else if ([head, base].some(side => overLimit(side.files.length, side.bytes)))
     error = "Select a smaller folder. Each side supports up to 300 files and 4 MiB.";
   return { head, base, error };
 }
@@ -283,7 +310,7 @@ export function openGithub({ dialog, previous, accept }) {
         ].join("\n");
         name.value = previous?.name || `${repository.split("/")[1]} #${pr}`.slice(0, 90);
         const choices = document.createDocumentFragment();
-        for (const path of result.roots) choices.append(new Option(path || "Entire repository", path));
+        for (const path of result.roots) choices.append(new Option(result.labels[path], path));
         root.replaceChildren(choices);
         find("fields").hidden = find("back").hidden = name.disabled = false;
         submit.textContent = "Import snapshot";
