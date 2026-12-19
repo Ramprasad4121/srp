@@ -11,6 +11,5 @@ test("the citation picker and community library share the same attributed links"
     assert.ok(html.includes(`href="${url}" target="_blank" rel="noreferrer">${title}`));
   }
   assert.equal(new Set(refs.map(([, url]) => url)).size, refs.length);
-  assert.equal(html.match(/<textarea readonly/g)?.length, 2);
-  assert.match(html, /Original examples by R12 Labs/);
+  assert.doesNotMatch(html, /<textarea|Review examples|Example note/i);
 });

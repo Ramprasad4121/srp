@@ -17,10 +17,6 @@ dialog:has(.handoff-draft) { width: min(590px, 94%); }
 #draft-settings .actions { margin: 12px 0 6px; }
 #draft-size, #draft-usage { font: 12px/1.5 var(--mono); }
 #draft-status { padding: 12px; background: var(--paper); }
-.review-examples details { border-top: 1px solid var(--line); padding: 16px 0 0; }
-.review-examples details[open] { padding-bottom: 16px; }
-.review-examples label { font-size: 14px; font-weight: 650; }
-.review-examples textarea { background: var(--paper); }
 @media (max-width: 490px) {
   .handoff-draft { padding: 18px; }
   .handoff-draft .two, #draft-settings .two { grid-template-columns: minmax(0, 1fr); }

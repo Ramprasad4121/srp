@@ -16,18 +16,9 @@ export function referenceLibrary() {
     <p>Use Add reference in a file to cite the source of a decision. Include the exact section and explain how it applies. Each link opens the publisher’s site.</p>
     ${refs.map(([title, url]) => `<a class="resource" href="${url}" target="_blank" rel="noreferrer">${title}${icon("external")}</a>`).join("")}
   </section>
-  <section class="panel review-examples">
-    <h2>Review examples</h2>
-    <p>Original examples by R12 Labs. Replace the sample values with your own before adding them to a review.</p>
-    <details>
-      <summary>Hand off a question at an exact revision</summary>
-      <p>Use a permanent link to a line range in a commit. A moving branch link can take the next reviewer to different text. See GitHub Docs above.</p>
-      <label>Example note<textarea readonly rows="5">At revision 17af324, Units.sol lines 41–44 describe the display precision. The author proposed six decimal places. The reviewer still needs to confirm this choice on the next revision. See [commit link with line range].</textarea></label>
-    </details>
-    <details>
-      <summary>Specify units and rounding for an allocation</summary>
-      <p>The ERC-20 specification makes decimals optional. Record the unit assumption explicitly. A single example illustrates the arithmetic for that input only.</p>
-      <label>Example note<textarea readonly rows="5">The amount uses integer base units. Round the fee down after multiplying by 250 and dividing by 10,000. For 10,003 units this gives a 250-unit fee and 9,753-unit payout. Confirm the display precision separately.</textarea></label>
-    </details>
+  <section class="panel">
+    <h2>Document a decision</h2>
+    <p>Link the exact commit and line range so another reviewer can reopen the same code. Record the assumption you checked and any question that remains open.</p>
+    <p>For accounting rules, include the base unit, precision and rounding direction. Attach the verification receipt to the revision you tested.</p>
   </section>`;
 }

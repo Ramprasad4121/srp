@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { prepareRevision, readSources } from "../../web/public/workspace/reviews.js";
 import { validateAudit, validateReceipt } from "../../web/public/workspace/records.js";
-import { sampleAudits } from "../../web/public/workspace/examples.js";
+import { sampleAudits } from "./fixtures/examples.js";
 import { readFileSync } from "node:fs";
 
-test("portable workspace examples and a real verification run match the import formats", () => {
+test("review fixtures and a saved verification run match the import formats", () => {
   const examples = sampleAudits();
   assert.ok(examples.length > 0);
   for (const example of examples) assert.equal(validateAudit(example).name, example.name);
-  const file = new URL("../../web/public/workspace/example.json", import.meta.url);
+  const file = new URL("./fixtures/example.json", import.meta.url);
   const receipt = validateReceipt(JSON.parse(readFileSync(file, "utf8")));
   assert.deepEqual(receipt.checks.map(check => check.method), ["smt", "exhaustive"]);
 });

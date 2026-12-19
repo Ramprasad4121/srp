@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { run } from "../../web/public/workspace/engine.js";
 import { historyOf, encodeHistory, decodeHistory } from "../../web/public/workspace/history.js";
-import { sampleAudits } from "../../web/public/workspace/examples.js";
+import { sampleAudits } from "./fixtures/examples.js";
 
 test("history carries review data without browser identifiers and validates each link",()=>{
   const original=sampleAudits()[0];

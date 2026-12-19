@@ -75,11 +75,20 @@ try {
     await page.locator("#gh-cancel").click();
   }
   // Read from disk again to catch a child saved without navigating to it.
+  // A saved preference from older releases must never hide real reviews.
+  await peer.evaluate(() => localStorage.setItem("srp.space", "examples"));
   await peer.goto(home + "?recheck");
   assert.equal(await peer.locator("#count").textContent(), "1");
   await peer.locator(".audit-row").click();
   assert.equal(await peer.locator("#note").inputValue(), "Reopened in another tab");
   assert.equal(await peer.locator("[data-action=mark]").innerText(), "Mark reviewed");
+  const disabled = await context.newPage();
+  await disabled.addInitScript(() => Object.defineProperty(window, "indexedDB", { value: undefined }));
+  await disabled.goto(home);
+  await disabled.getByText("Browser storage unavailable", { exact: true }).waitFor();
+  assert.equal(await disabled.locator("[data-action=new], .audit-row").count(), 0);
+  await disabled.getByText("Open verification", { exact: true }).click();
+  await disabled.locator("[data-action=verify]").waitFor();
   console.log("Stale refreshes rejected for unchanged and advanced PR heads.");
 } finally {
   await browser.close();

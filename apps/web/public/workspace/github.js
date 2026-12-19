@@ -233,7 +233,7 @@ export function openGithub({ dialog, previous, accept }) {
   dialog.innerHTML = `<form class="gh-import">
     <div class="spread"><h2 id="dialog-title">Import pull request</h2>
       <button type="button" id="gh-close" aria-label="Close">${icon("close", 22)}</button></div>
-    <label>Public GitHub pull request<input id="gh-url" type="url" required autocomplete="off" spellcheck="false" placeholder="https://github.com/owner/repo/pull/42"></label>
+    <label>Public GitHub pull request<input id="gh-url" type="url" required autocomplete="off" spellcheck="false"></label>
     <small>Your browser contacts GitHub to preview commits and file paths. Import downloads the selected source from GitHub into this browser. Use a local folder for private projects.</small>
     <div id="gh-fields" hidden>
       <div class="two"><label>Project name<input id="gh-name" required maxlength="90" disabled></label>

@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { run } from "../../web/public/workspace/engine.js";
-import { sampleAudits } from "../../web/public/workspace/examples.js";
+import { sampleAudits } from "./fixtures/examples.js";
 import {
   auditStatus, independentReview, compareRecord, reviewRecord, validateAudit, validateReceipt
 } from "../../web/public/workspace/records.js";
 
 test("an independent review starts clean and sends back only the decision record", () => {
   const audit = sampleAudits()[0];
-  audit.receipt = JSON.parse(readFileSync(new URL("../../web/public/workspace/example.json", import.meta.url), "utf8"));
+  audit.receipt = JSON.parse(readFileSync(new URL("./fixtures/example.json", import.meta.url), "utf8"));
   const clean = independentReview(audit, " Kim ");
   assert.equal(clean.reviewer, "Kim");
   assert.equal(clean.receipt, null);

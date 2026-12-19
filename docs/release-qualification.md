@@ -27,9 +27,13 @@ out=$(mktemp -d)
 node scripts/export-workspace.mjs "$out/public"
 digest=$(node scripts/package-workspace.mjs "$out/public" "$out/channel" "$(git rev-parse HEAD)")
 sha256sum "$out/public/workspace/srp.wasm"
+npm ci --ignore-scripts
+node scripts/smoke-workspace.mjs "$out/public" --served "$digest"
 curl -fsS -D "$out/headers" -o /dev/null https://r12labs.xyz/srp-workspace/index.html
 tr -d '\r' < "$out/headers" | grep -i "^x-srp-release: $digest$"
 ```
+
+The Chrome check compares every requested workspace asset with the export. To rehearse with a local production build of the website, append its loopback origin (for example `http://127.0.0.1:4490`) to the `--served` command. The export and the site's selected release must match. Verify the bytes of assets outside the startup path with the R12 Labs delivery check.
 
 An `X-SRP-Release` value of `bundled` indicates the website fallback. If the digest differs, compare the published commit and digest in [latest.json](https://raw.githubusercontent.com/Ramprasad4121/srp/r12labs-workspace/latest.json) with the intended revision, then check the Browser workspace run and website deployment before signing off.
 
@@ -52,7 +56,7 @@ Use disposable profiles. Pin the previously deployed package and the candidate. 
 | --- | --- |
 | Save conflicting edits from two tabs | The second save identifies the conflict and preserves the draft. Reloading shows the first committed change. |
 | Abort a write after its request succeeds | No success message. The old row survives, the unsaved draft can be copied and retry works. Test an actual storage limit separately. |
-| Start without IndexedDB or with a rejected storage request | Clearly state what cannot be saved. Examples and export of available work stay usable. |
+| Start without IndexedDB or with a rejected storage request | Clearly state what cannot be saved. Verification remains available. |
 | Restore a mixed collection | A single unknown row cannot suppress other valid records. No destructive reset or implicit overwrite. |
 | Exercise limits and invalid input | Test 300 and 301 files, exactly 4 MiB and one byte over, invalid UTF-8, duplicate paths, long notes and escaped text. Include any base files. Every permitted saved backup must fit the import limit after JSON encoding. |
 | Exchange between independent browsers | A matching record identifies the reviewed snapshot. A changed file, root, network or build context cannot silently inherit an unrelated decision. Older records lacking snapshot identity must be marked as limited. |

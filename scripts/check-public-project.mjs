@@ -128,7 +128,7 @@ async function fresh(width) {
   });
   page.setDefaultTimeout(20000);
   await page.goto(home);
-  await page.locator("#query").waitFor();
+  await page.locator("[data-action=new]").waitFor();
   return page;
 }
 function controls(p) {
@@ -216,6 +216,12 @@ async function trial({ id, width, root, head, mergeBase, diffs, content }) {
       .waitFor();
     await a("attach");
     await a("spec");
+    const inputs = { unit: "wei", amountMin: "10003", amountMax: "10102", rateMin: "250", rateMax: "250", minimumPayout: "9753" };
+    for (const [name, value] of Object.entries(inputs)) {
+      const field = l(".spec-form input[name=" + name + "]");
+      assert.equal(await field.inputValue(), "");
+      await field.fill(value);
+    }
     await l("#spec-run").click();
     await l("#spec-result h3").filter({ hasText: "Passed" }).waitFor();
     await l("#spec-attach").click();

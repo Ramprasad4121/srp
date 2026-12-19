@@ -27,7 +27,7 @@ test("workspace entry point and local assets are served", async () => {
   for (const [file, type] of Object.entries({
     "style.css": "text/css", "main.js": "text/javascript", "records.js": "text/javascript",
     "reviews.js": "text/javascript", "editor.js": "text/javascript", "ui.js": "text/javascript",
-    "icons.js": "text/javascript", "examples.js": "text/javascript", "example.json": "application/json",
+    "icons.js": "text/javascript",
     "srp.wasm": "application/wasm", "engine.js": "text/javascript", "checks.js": "text/javascript",
     "draft.js": "text/javascript", "draft.css": "text/css",
     "manrope.woff2": "font/woff2", "brand.svg": "image/svg+xml", "plex-mono.woff2": "font/woff2",
@@ -37,6 +37,12 @@ test("workspace entry point and local assets are served", async () => {
     assert.equal(response.status, 200, file);
     assert.equal(response.headers.get("content-type")?.split(";")[0], type, file);
     assert.ok((await response.arrayBuffer()).byteLength > 0, file);
+  }
+});
+
+test("workspace test fixtures are not public assets", async () => {
+  for (const file of ["examples.js", "example.json"]) {
+    assert.equal((await fetch(`${base}/workspace/${file}`)).status, 404, file);
   }
 });
 
