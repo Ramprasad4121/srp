@@ -19,7 +19,8 @@ export function options(items, selected) {
 }
 
 export function toolbar() {
-  return `<a class="labs" href="${r12}">R12 Labs ${icon("external", 14)}</a>`;
+  return `<a class="btn model-link" href="#/model-settings">${icon("filter", 17)} Model Settings</a>
+    <a class="labs" href="${r12}">R12 Labs ${icon("external", 14)}</a>`;
 }
 
 export function heading(count, storage) {

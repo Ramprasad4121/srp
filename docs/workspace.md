@@ -40,7 +40,9 @@ Within an audit, use **Verification → Attach latest run** to keep the most rec
 
 ## Optional model drafting
 
-Open **Handoff → Draft handoff** and choose OpenAI, Anthropic, Gemini, OpenRouter or a local Ollama service. Enter a model ID and, for hosted providers, your own API key. See [provider options and limits](providers.md). Review and edit the text to send. SRP builds the preview from progress and saved notes. It omits project details, paths and source fields. Remove any private excerpts you included in notes.
+Open **Model Settings** in the workspace header, even before creating an audit. Pick OpenAI, Anthropic, Gemini, OpenRouter or a local Ollama service. Enter a model ID, set input and output limits and choose **Save settings**. The provider, model ID and limits stay in this browser until you change them or use **Clear settings**.
+
+Open **Handoff → Draft handoff** in an audit to use or override these defaults. Enter your API key there for a hosted provider. See [provider options and limits](providers.md). Review and edit the text to send. SRP builds the preview from progress and saved notes. It omits project details, paths and source fields. Remove any private excerpts you included in notes.
 
 Only choosing **Send** makes a model request. Your browser sends the edited text and model selection directly to the chosen provider with any required key in a request header. SRP clears the key field on send, provider change or close and omits it from storage and exports. Provider billing, data retention and browser access rules apply. If your provider disallows browser requests, you can still use the manual handoff. Check the draft before copying or downloading it. Closing the dialog discards it.
 

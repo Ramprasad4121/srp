@@ -4,7 +4,7 @@ import { openReport } from "./report.js";
 import { openGithub } from "./github.js";
 import { openThreads } from "./threads.js";
 import { snapshotId, advance, openChanges, showDiff } from "./cycle.js";
-import { openDraft } from "./draft.js";
+import { openDraft, showModelSettings } from "./draft.js";
 import { validateAudit, validateReceipt, auditMarkdown, reviewRecord, compareRecord, independentReview, unchangedPull } from "./records.js";
 import { openWorkspace, allAudits, saveAudit, assertCurrent, readSources, prepareRevision } from "./reviews.js";
 import { review, sourceForm, citationForm, comparison } from "./editor.js";
@@ -79,10 +79,11 @@ function route() {
   const [, section, id] = location.hash.split("/");
   if (section === "verification" && current) returnTo = current;
   if (section !== "verification") returnTo = undefined;
+  const priorAudit = current?.id;
   current = section === "audit" && audits.find(item => item.id === id);
-  const page = ["resources", "verification"].includes(section) ? section : "audits";
+  const page = ["resources", "verification", "model-settings"].includes(section) ? section : "audits";
   $("#tools").innerHTML = toolbar();
-  for (const link of document.querySelectorAll("nav a")) {
+  for (const link of document.querySelectorAll("nav a, .model-link")) {
     if (link.hash === "#/" + page) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   }
@@ -93,6 +94,8 @@ function route() {
       if (saved && current.files[Number(saved)]) fileIndex = Number(saved);
     } catch { /* Session storage is optional. */ }
     renderFile();
+  } else if (page === "model-settings") {
+    showModelSettings($("#main"), priorAudit);
   } else if (page === "audits") {
     $("#main").innerHTML = heading(audits.length, !!db);
     if (recovery.length) $("#main").insertAdjacentHTML("afterbegin",`<div class="wrap panel"><p>${recovery.length} local reviews could not be opened. Save the raw data before clearing storage. It may contain source and notes.</p>${actions([["recover","Download unreadable records","download"]])}</div>`);

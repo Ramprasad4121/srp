@@ -1,6 +1,8 @@
 # Optional handoff drafting
 
-Choose **Handoff → Draft handoff** to edit the outgoing text. Reviewers can remove sensitive excerpts or write a summary from scratch. This is the only model action. File decisions, discussions and accounting checks work independently.
+Open **Model Settings** in the workspace header before starting a review. Choose a provider, then use **View models** to open its catalog and copy an ID available to your account. For Ollama, use an installed model. Choose limits and select **Save settings**. This stores defaults in this browser without contacting the provider or checking model access. Use **Clear settings** to remove them.
+
+In an audit, choose **Handoff → Draft handoff** to edit the outgoing text. Reviewers can remove sensitive excerpts or write a summary from scratch. This is the only model action. File decisions, discussions and accounting checks work independently.
 
 | Provider | Request destination | Model field |
 |---|---|---|
@@ -12,6 +14,6 @@ Choose **Handoff → Draft handoff** to edit the outgoing text. Reviewers can re
 
 Hosted services use a key for one request. OpenRouter forwards the prompt to a model provider. Charges and data handling depend on the service. Ollama accepts no key in SRP. It requires an existing service on the user's device, browser permission and origin support. Confirm where that service performs inference before sharing confidential text. If a provider denies browser access, use manual handoff.
 
-**Save preferences** stores the provider, model ID and limits in this browser. Use **Forget preferences** to remove them. The byte limit applies to editable input text. The output setting requests a token limit from the provider. Usage is shown only if the response supplies token counts. These controls do not guarantee a monetary cap. Set any spending limits with the provider. Check the draft against the underlying decisions before sharing.
+Inside Draft handoff, **Limits and preferences → Save preferences** updates the same defaults. **Forget preferences** clears them. A one-time override stays in the draft unless you save it. The byte limit applies to editable input text. The output setting requests a token limit from the provider. Usage is shown only if the response supplies token counts. These controls do not guarantee a monetary cap. Set any spending limits with the provider. Check the draft against the underlying decisions before sharing.
 
 Provider behavior was tested with mocked HTTP responses. Check browser and account compatibility before relying on hosted or local model access. See [OpenRouter](https://openrouter.ai/docs/api-reference/overview) and [Ollama](https://docs.ollama.com/api/chat).
