@@ -27,7 +27,6 @@ const bytes = text => new TextEncoder().encode(text).byteLength;
 // write so a future control cannot accidentally persist a key, prompt or response.
 export function preferences({ provider, model, inputKiB = 16, outputTokens = 0 }) {
   if (typeof provider !== "string" || !Object.hasOwn(providers, provider)) throw new Error("Choose a provider.");
-  // Avoid retaining common provider keys pasted into the model field by mistake.
   if (typeof model === "string" && /^(?:sk-|AIza)[\w-]{16}/.test(model))
     throw new Error("This looks like an API key. Enter a model ID instead.");
   const pattern = provider === "openrouter" ? /^[a-z0-9][a-z0-9_.-]*\/[a-z0-9][a-z0-9_.-]*(?::[a-z0-9_-]+)?$/i
@@ -178,8 +177,6 @@ function downloadDraft(text) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
-// The standalone page and the per-draft controls use the same saved defaults.
-// Only the draft has a credential field or a send action.
 function modelFields(prefix) {
   return `<div class="two">
     <label>Provider<select id="${prefix}-provider">
@@ -201,13 +198,19 @@ function limitFields(prefix) {
   </div>`;
 }
 
-function bindPreferences(root, prefix, feedback, onProvider, onLimit) {
+function bindPreferences(root, prefix, onProvider, onLimit) {
   const find = id => root.querySelector("#" + prefix + "-" + id);
   const provider = find("provider");
   const model = find(prefix === "draft" ? "model" : "id");
   const input = find("input-cap");
   const output = find("output-cap");
+  const status = find("status");
   const limits = () => ({ inputKiB: Number(input.value), outputTokens: Number(output.value) });
+
+  function feedback(text, error = false) {
+    status.textContent = text;
+    status.classList.toggle("error", error);
+  }
 
   function selectProvider() {
     const selected = providers[provider.value];
@@ -239,19 +242,18 @@ function bindPreferences(root, prefix, feedback, onProvider, onLimit) {
     }
     try {
       localStorage.setItem(preferenceKey, JSON.stringify(value));
-      model.value = value.model;
-      feedback("Preferences saved in this browser.");
     } catch {
-      feedback("Browser storage unavailable. Your settings were not saved.", true);
+      return feedback("Browser storage unavailable. Your settings were not saved.", true);
     }
+    model.value = value.model;
+    feedback("Preferences saved in this browser.");
   }
 
   function clear() {
     try {
       localStorage.removeItem(preferenceKey);
     } catch {
-      feedback("Could not clear preferences. Check your browser storage settings.", true);
-      return;
+      return feedback("Could not clear preferences. Check your browser storage settings.", true);
     }
     apply();
     feedback("Preferences cleared.");
@@ -269,7 +271,7 @@ function bindPreferences(root, prefix, feedback, onProvider, onLimit) {
   }
   apply(saved);
   if (warning) feedback(warning, true);
-  return { provider, model, limits, save, clear };
+  return { provider, model, limits, save, clear, feedback };
 }
 
 export function showModelSettings(root, auditId) {
@@ -304,28 +306,22 @@ export function showModelSettings(root, auditId) {
     </form>
   </section>`;
   const form = root.querySelector(".model-form");
-  const status = form.querySelector("#model-status");
-  form.querySelector("#model-id").setAttribute("aria-describedby", "model-hint");
-  const feedback = (text, error = false) => {
-    status.textContent = text;
-    status.classList.toggle("error", error);
-  };
-  const controls = bindPreferences(form, "model", feedback, (selected, id) => {
-    const local = id === "ollama";
+  const { model, save, clear, feedback } = bindPreferences(form, "model", (selected, id) => {
     form.querySelector("#model-hint").textContent = selected.guide;
     form.querySelector("#model-catalog").href = selected.catalog;
     form.querySelector("#model-host").textContent = new URL(selected.origin).host;
-    form.querySelector("#model-key-info").textContent = local
+    form.querySelector("#model-key-info").textContent = id === "ollama"
       ? "Use an installed Ollama model. No API key is needed. Check your local service’s privacy settings before sending."
       : "Enter your API key when sending a draft. Only the provider, model ID and limits are saved in this browser." +
         (id === "openrouter" ? " OpenRouter forwards your text to a model provider." : "");
   });
+  model.setAttribute("aria-describedby", "model-hint");
   form.oninput = () => feedback("");
   form.onsubmit = event => {
     event.preventDefault();
-    controls.save();
+    save();
   };
-  form.querySelector("#model-clear").onclick = controls.clear;
+  form.querySelector("#model-clear").onclick = clear;
 }
 
 export function openDraft(audit, dialog) {
@@ -374,7 +370,6 @@ export function openDraft(audit, dialog) {
   const preview = find("preview");
   const send = find("send");
   const result = find("result");
-  const status = find("status");
   const controller = new AbortController();
 
   function close() {
@@ -385,10 +380,6 @@ export function openDraft(audit, dialog) {
   window.addEventListener("pagehide", close, { signal: controller.signal });
   find("close").onclick = find("cancel").onclick = () => dialog.close();
 
-  function feedback(text, error = false) {
-    status.textContent = text;
-    status.classList.toggle("error", error);
-  }
   function size() {
     const count = bytes(preview.value);
     const limit = Number(find("input-cap").value) * 1024;
@@ -399,7 +390,7 @@ export function openDraft(audit, dialog) {
     send.disabled = over;
   }
   preview.value = handoffPreview(audit);
-  const { provider, model, limits, save, clear } = bindPreferences(dialog, "draft", feedback, (selected, id) => {
+  const { provider, model, limits, save, clear, feedback } = bindPreferences(dialog, "draft", (selected, id) => {
     key.value = "";
     const local = id === "ollama";
     const host = new URL(selected.origin).host;
@@ -412,7 +403,8 @@ export function openDraft(audit, dialog) {
     send.textContent = "Send to " + selected.name;
   }, size);
   find("remember").onclick = () => {
-    if (key.value.trim() && model.value.includes(key.value.trim()))
+    const credential = key.value.trim();
+    if (credential && model.value.includes(credential))
       return feedback("Enter the model ID separately from the key.", true);
     save();
   };
