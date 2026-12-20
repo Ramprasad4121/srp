@@ -187,3 +187,9 @@ test("output cap and provider usage normalization work for the original adapters
     request.mock.restore();
   }
 });
+
+test("common credential formats are rejected when pasted into Model ID", () => {
+  for (const prefix of ["sk-proj-", "sk-ant-", "sk-or-", "AIza"]) {
+    assert.throws(() => preferences({ provider: "openai", model: prefix + "x".repeat(30) }), /API key/);
+  }
+});

@@ -1,11 +1,21 @@
 import { icon } from "./icons.js";
 
 const providers = {
-  openai: { name: "OpenAI", origin: "https://api.openai.com" },
-  anthropic: { name: "Anthropic", origin: "https://api.anthropic.com" },
-  gemini: { name: "Gemini", origin: "https://generativelanguage.googleapis.com" },
-  openrouter: { name: "OpenRouter", origin: "https://openrouter.ai", hint: "Full OpenRouter model ID" },
-  ollama: { name: "Ollama", origin: "http://127.0.0.1:11434", hint: "Installed model name" }
+  openai: { name: "OpenAI", origin: "https://api.openai.com",
+    catalog: "https://platform.openai.com/docs/models",
+    guide: "Use a model ID that supports the Responses API." },
+  anthropic: { name: "Anthropic", origin: "https://api.anthropic.com",
+    catalog: "https://platform.claude.com/docs/en/about-claude/models/overview",
+    guide: "Use a Claude model ID that supports the Messages API." },
+  gemini: { name: "Gemini", origin: "https://generativelanguage.googleapis.com",
+    catalog: "https://ai.google.dev/gemini-api/docs/models",
+    guide: "Enter the model ID without the models/ prefix." },
+  openrouter: { name: "OpenRouter", origin: "https://openrouter.ai",
+    catalog: "https://openrouter.ai/models",
+    guide: "Include the publisher and model name separated by a slash.", hint: "Full OpenRouter model ID" },
+  ollama: { name: "Ollama", origin: "http://127.0.0.1:11434",
+    catalog: "https://ollama.com/library",
+    guide: "Use the installed model name and optional tag from ollama list.", hint: "Installed model name" }
 };
 
 const inputCaps = [4, 16, 32, 64, 128];
@@ -17,6 +27,8 @@ const bytes = text => new TextEncoder().encode(text).byteLength;
 // write so a future control cannot accidentally persist a key, prompt or response.
 export function preferences({ provider, model, inputKiB = 16, outputTokens = 0 }) {
   if (typeof provider !== "string" || !Object.hasOwn(providers, provider)) throw new Error("Choose a provider.");
+  if (typeof model === "string" && /^(?:sk-|AIza)[\w-]{16}/.test(model))
+    throw new Error("This looks like an API key. Enter a model ID instead.");
   const pattern = provider === "openrouter" ? /^[a-z0-9][a-z0-9_.-]*\/[a-z0-9][a-z0-9_.-]*(?::[a-z0-9_-]+)?$/i
     : provider === "ollama" ? /^(?:[a-z0-9][a-z0-9_.-]*\/)?[a-z0-9][a-z0-9_.-]*(?::[a-z0-9][a-z0-9_.-]*)?$/i
     : /^[a-z0-9][a-z0-9_.-]*$/i;
@@ -165,6 +177,153 @@ function downloadDraft(text) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 }
 
+function modelFields(prefix) {
+  return `<div class="two">
+    <label>Provider<select id="${prefix}-provider">
+      ${Object.entries(providers).map(([id, item]) => `<option value="${id}">${item.name}</option>`).join("")}
+    </select></label>
+    <label>Model ID<input id="${prefix === "draft" ? "draft-model" : "model-id"}" type="text"
+      maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+  </div>`;
+}
+
+function limitFields(prefix) {
+  return `<div class="two">
+    <label>Input limit<select id="${prefix}-input-cap">
+      ${inputCaps.map(n => `<option value="${n}">${n} KiB</option>`).join("")}
+    </select></label>
+    <label>Output tokens<select id="${prefix}-output-cap">
+      ${outputCaps.map(n => `<option value="${n}">${n || "Default"}</option>`).join("")}
+    </select></label>
+  </div>`;
+}
+
+function bindPreferences(root, prefix, onProvider, onLimit) {
+  const find = id => root.querySelector("#" + prefix + "-" + id);
+  const provider = find("provider");
+  const model = find(prefix === "draft" ? "model" : "id");
+  const input = find("input-cap");
+  const output = find("output-cap");
+  const status = find("status");
+  const limits = () => ({ inputKiB: Number(input.value), outputTokens: Number(output.value) });
+
+  function feedback(text, error = false) {
+    status.textContent = text;
+    status.classList.toggle("error", error);
+  }
+
+  function selectProvider() {
+    const selected = providers[provider.value];
+    model.value = "";
+    model.placeholder = selected.hint || "Exact model ID";
+    output.options[0].textContent = ["ollama", "anthropic"].includes(provider.value)
+      ? "Default (1600)" : "Provider default";
+    feedback("");
+    onProvider(selected, provider.value);
+  }
+
+  function apply(saved) {
+    provider.value = saved?.provider ?? "openai";
+    selectProvider();
+    model.value = saved?.model ?? "";
+    input.value = saved?.inputKiB ?? 16;
+    output.value = saved?.outputTokens ?? 0;
+    onLimit?.();
+  }
+
+  function save() {
+    let value;
+    try {
+      value = preferences({ provider: provider.value, model: model.value.trim(), ...limits() });
+    } catch (error) {
+      feedback(error.message, true);
+      model.focus();
+      return;
+    }
+    try {
+      localStorage.setItem(preferenceKey, JSON.stringify(value));
+    } catch {
+      return feedback("Browser storage unavailable. Your settings were not saved.", true);
+    }
+    model.value = value.model;
+    feedback("Preferences saved in this browser.");
+  }
+
+  function clear() {
+    try {
+      localStorage.removeItem(preferenceKey);
+    } catch {
+      return feedback("Could not clear preferences. Check your browser storage settings.", true);
+    }
+    apply();
+    feedback("Preferences cleared.");
+  }
+
+  provider.onchange = selectProvider;
+  input.onchange = onLimit ?? null;
+  let saved;
+  let warning;
+  try {
+    const stored = localStorage.getItem(preferenceKey);
+    if (stored !== null) saved = preferences(JSON.parse(stored));
+  } catch {
+    warning = "Saved preferences could not be loaded. Choose your provider and model again.";
+  }
+  apply(saved);
+  if (warning) feedback(warning, true);
+  return { provider, model, limits, save, clear, feedback };
+}
+
+export function showModelSettings(root, auditId) {
+  root.innerHTML = `<section class="wrap sub model-settings">
+    ${auditId ? `<a class="back" href="#/audit/${auditId}">${icon("back", 16)} Back to audit</a>` :
+      '<div class="eyebrow">R12 Labs · SRP</div>'}
+    <h1>Model Settings</h1>
+    <p>Choose the model for <strong>Handoff → Draft handoff</strong>. Reviews and verification work without a model.</p>
+    <form class="model-form">
+      <fieldset>
+        <legend>Drafting model</legend>
+        ${modelFields("model")}
+        <div class="model-guide">
+          <span id="model-hint"></span>
+          <a id="model-catalog" target="_blank" rel="noreferrer">View models ${icon("external", 14)}</a>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Request limits</legend>
+        ${limitFields("model")}
+        <p>SRP checks the size of your text before sending. The provider applies the output limit and any charges.</p>
+      </fieldset>
+      <div class="model-destination">
+        <span id="model-host"></span>
+        <p id="model-key-info"></p>
+      </div>
+      <div class="actions">
+        <button type="submit" class="btn primary">Save settings</button>
+        <button type="button" class="btn" id="model-clear">Clear settings</button>
+        <span role="status" id="model-status"></span>
+      </div>
+    </form>
+  </section>`;
+  const form = root.querySelector(".model-form");
+  const { model, save, clear, feedback } = bindPreferences(form, "model", (selected, id) => {
+    form.querySelector("#model-hint").textContent = selected.guide;
+    form.querySelector("#model-catalog").href = selected.catalog;
+    form.querySelector("#model-host").textContent = new URL(selected.origin).host;
+    form.querySelector("#model-key-info").textContent = id === "ollama"
+      ? "Use an installed Ollama model. No API key is needed. Check your local service’s privacy settings before sending."
+      : "Enter your API key when sending a draft. Only the provider, model ID and limits are saved in this browser." +
+        (id === "openrouter" ? " OpenRouter forwards your text to a model provider." : "");
+  });
+  model.setAttribute("aria-describedby", "model-hint");
+  form.oninput = () => feedback("");
+  form.onsubmit = event => {
+    event.preventDefault();
+    save();
+  };
+  form.querySelector("#model-clear").onclick = clear;
+}
+
 export function openDraft(audit, dialog) {
   // Never submit the key as part of a form. Review fields and model output are text only.
   dialog.innerHTML = `<section class="handoff-draft">
@@ -173,24 +332,12 @@ export function openDraft(audit, dialog) {
       <button type="button" aria-label="Close" id="draft-close">${icon("close", 22)}</button>
     </div>
     <div id="draft-inputs">
-      <div class="two">
-        <label>Provider<select id="draft-provider">
-          ${Object.entries(providers).map(([id, item]) => `<option value="${id}">${item.name}</option>`).join("")}
-        </select></label>
-        <label>Model ID<input id="draft-model" type="text" maxlength="200" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
-      </div>
+      ${modelFields("draft")}
       <label id="draft-key-label">API key<input id="draft-key" type="password" autocomplete="off" placeholder="Used once, then cleared" spellcheck="false" autocapitalize="off"></label>
       <label>Text to send<textarea id="draft-preview" rows="6" spellcheck="false" aria-describedby="draft-size"></textarea></label>
       <details id="draft-settings">
         <summary>Limits and preferences</summary>
-        <div class="two">
-          <label>Input limit<select id="draft-input-cap">
-            ${inputCaps.map(n => `<option value="${n}">${n} KiB</option>`).join("")}
-          </select></label>
-          <label>Output tokens<select id="draft-output-cap">
-            ${outputCaps.map(n => `<option value="${n}">${n || "Default"}</option>`).join("")}
-          </select></label>
-        </div>
+        ${limitFields("draft")}
         <small>SRP checks text size before sending. Output limits are requested from the provider. Set spending limits in your provider account.</small>
         <div class="actions">
           <button type="button" class="btn" id="draft-remember">Save preferences</button>
@@ -219,17 +366,11 @@ export function openDraft(audit, dialog) {
 
   const find = id => dialog.querySelector("#draft-" + id);
   const inputs = find("inputs");
-  const provider = find("provider");
-  const model = find("model");
   const key = find("key");
   const preview = find("preview");
-  const inputLimit = find("input-cap");
-  const outputLimit = find("output-cap");
   const send = find("send");
   const result = find("result");
-  const status = find("status");
   const controller = new AbortController();
-  const limits = () => ({ inputKiB: Number(inputLimit.value), outputTokens: Number(outputLimit.value) });
 
   function close() {
     controller.abort();
@@ -239,70 +380,36 @@ export function openDraft(audit, dialog) {
   window.addEventListener("pagehide", close, { signal: controller.signal });
   find("close").onclick = find("cancel").onclick = () => dialog.close();
 
-  function feedback(text, error = false) {
-    status.textContent = text;
-    status.classList.toggle("error", error);
-  }
   function size() {
     const count = bytes(preview.value);
-    const limit = limits().inputKiB * 1024;
+    const limit = Number(find("input-cap").value) * 1024;
     const over = count > limit;
     find("size").textContent = `${count.toLocaleString()} / ${limit.toLocaleString()} input bytes` +
       (over ? ". Shorten the preview or increase the input limit." : "");
     find("size").classList.toggle("error", over);
     send.disabled = over;
   }
-  function selectProvider() {
-    key.value = model.value = "";
-    feedback("");
-    const local = provider.value === "ollama";
-    const selected = providers[provider.value];
+  preview.value = handoffPreview(audit);
+  const { provider, model, limits, save, clear, feedback } = bindPreferences(dialog, "draft", (selected, id) => {
+    key.value = "";
+    const local = id === "ollama";
     const host = new URL(selected.origin).host;
     find("key-label").hidden = local;
     key.disabled = local;
-    model.placeholder = selected.hint || "Exact model ID";
-    outputLimit.options[0].textContent = local || provider.value === "anthropic" ? "Default (1600)" : "Provider default";
     find("host").textContent = local
       ? `Sends this text and model ID to Ollama at ${host} without a key. Use an installed model and check your service’s cloud settings. Browser permission may be required.`
       : `Sends this text, model ID and key directly to ${host}. ` +
-        (provider.value === "openrouter" ? "OpenRouter forwards your prompt to a model provider. " : "") + "Provider charges may apply.";
+        (id === "openrouter" ? "OpenRouter forwards your prompt to a model provider. " : "") + "Provider charges may apply.";
     send.textContent = "Send to " + selected.name;
-  }
-  function apply(saved) {
-    provider.value = saved?.provider || "openai";
-    selectProvider();
-    model.value = saved?.model || "";
-    inputLimit.value = saved?.inputKiB || 16;
-    outputLimit.value = saved?.outputTokens || 0;
-    size();
-  }
+  }, size);
   find("remember").onclick = () => {
-    const id = model.value.trim();
-    if (key.value.trim() && id.includes(key.value.trim())) return feedback("Enter the model ID separately from the key.", true);
-    let saved;
-    try { saved = preferences({ provider: provider.value, model: id, ...limits() }); }
-    catch (error) { feedback(error.message, true); return; }
-    try {
-      localStorage.setItem(preferenceKey, JSON.stringify(saved));
-      feedback("Preferences saved in this browser.");
-    } catch { feedback("Browser storage unavailable. Continue without saving preferences.", true); }
+    const credential = key.value.trim();
+    if (credential && model.value.includes(credential))
+      return feedback("Enter the model ID separately from the key.", true);
+    save();
   };
-  find("forget").onclick = () => {
-    try {
-      localStorage.removeItem(preferenceKey);
-      apply();
-      feedback("Preferences cleared.");
-    } catch { feedback("Could not clear preferences. Check your browser storage settings.", true); }
-  };
-  provider.onchange = selectProvider;
-  preview.oninput = inputLimit.onchange = size;
-  preview.value = handoffPreview(audit);
-  let saved;
-  try {
-    const stored = localStorage.getItem(preferenceKey);
-    if (stored) saved = preferences(JSON.parse(stored));
-  } catch { /* Missing or invalid preferences never prevent a manual handoff. */ }
-  apply(saved);
+  find("forget").onclick = clear;
+  preview.oninput = size;
 
   send.onclick = async () => {
     if (send.disabled) return;
